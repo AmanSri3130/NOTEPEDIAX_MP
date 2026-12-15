@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
-import api from '../utils/api';
+import api, { API_ORIGIN } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function usePaymentStatus(sessionToken) {
@@ -18,7 +18,7 @@ export default function usePaymentStatus(sessionToken) {
 
     // 1. Setup Socket.io connection
     try {
-      socket = io('http://localhost:5000');
+      socket = io(API_ORIGIN);
       
       if (user) {
         const userId = user._id;

@@ -6,7 +6,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import GlassCard from '../components/ui/GlassCard';
 import GlowButton from '../components/ui/GlowButton';
-import api from '../utils/api';
+import api, { API_BASE_URL } from '../utils/api';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -106,7 +106,7 @@ export default function Notes() {
         toast.success(`Secure link generated. Downloading: ${note.title}...`);
         
         // Open download redirect in new window
-        window.open(`http://localhost:5000/api/notes/download/${token}`, '_blank');
+        window.open(`${API_BASE_URL}/notes/download/${token}`, '_blank');
         
         // Refresh purchased lists
         const myNotesRes = await api.get('/notes/my/notes');

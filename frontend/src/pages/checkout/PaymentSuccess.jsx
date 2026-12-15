@@ -3,6 +3,7 @@ import { CheckCircle2, Download, ArrowRight, Home, ShieldCheck } from 'lucide-re
 import { useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import GlowButton from '../../components/ui/GlowButton';
+import { API_ORIGIN } from '../../utils/api';
 
 export default function PaymentSuccess({ receiptUrl, orderNumber }) {
   const navigate = useNavigate();
@@ -38,7 +39,7 @@ export default function PaymentSuccess({ receiptUrl, orderNumber }) {
     if (!receiptUrl) return;
     
     // Open receipt in new tab or trigger download
-    const fullUrl = `http://localhost:5000${receiptUrl}`;
+    const fullUrl = new URL(receiptUrl, API_ORIGIN).toString();
     window.open(fullUrl, '_blank');
   };
 

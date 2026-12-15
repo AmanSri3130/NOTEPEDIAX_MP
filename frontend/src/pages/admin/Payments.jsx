@@ -4,7 +4,7 @@ import {
   TrendingUp, Clock, FileCheck, Ban, Sparkles, MessageSquare 
 } from 'lucide-react';
 import { io } from 'socket.io-client';
-import api from '../../utils/api';
+import api, { API_ORIGIN } from '../../utils/api';
 import toast from 'react-hot-toast';
 import GlassCard from '../../components/ui/GlassCard';
 import GlowButton from '../../components/ui/GlowButton';
@@ -47,7 +47,7 @@ export default function AdminPayments() {
     // Setup Socket.io for live updates
     let socket = null;
     try {
-      socket = io('http://localhost:5000');
+      socket = io(API_ORIGIN);
       
       socket.on('new_payment_to_verify', (data) => {
         console.log('Realtime new payment notification received:', data);
