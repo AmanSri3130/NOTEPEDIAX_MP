@@ -1,20 +1,33 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   Sparkles, Compass, BookOpen, Video, HelpCircle,
-  RotateCcw, Zap, ArrowRight, CheckCircle2, Clock,
-  TrendingUp, Award, Layers
+  RotateCcw, ArrowRight, Clock, TrendingUp, Zap, BellRing
 } from 'lucide-react';
+import { MessageDock } from '@/components/ui/message-dock';
 import useTrackLearningEvent from '../../hooks/useTrackLearningEvent';
 import toast from 'react-hot-toast';
+
+const DOCK_STYLES = [
+  { emoji: '✨', backgroundColor: 'bg-indigo-200', gradientColors: '#818cf8, #e0e7ff' },
+  { emoji: '⚡', backgroundColor: 'bg-green-300', gradientColors: '#86efac, #dcfce7' },
+  { emoji: '🧪', backgroundColor: 'bg-purple-300', gradientColors: '#c084fc, #f3e8ff' },
+  { emoji: '♾️', backgroundColor: 'bg-yellow-300', gradientColors: '#fde047, #fefce8' },
+  { emoji: '🤖', backgroundColor: 'bg-red-300', gradientColors: '#fca5a5, #fef2f2' },
+];
 
 export default function RecommendationFeedWidget({
   recommendations = [],
   onActivityComplete,
-  loading = false,
 }) {
   const [activeActivityId, setActiveActivityId] = useState(null);
-  const { trackNoteRead, trackQuizComplete, trackVideoComplete, trackFlashcardReview } = useTrackLearningEvent();
+  const {
+    trackNoteRead,
+    trackQuizComplete,
+    trackVideoComplete,
+    trackFlashcardReview,
+    trackDoubtAsked,
+  } = useTrackLearningEvent();
 
   const getActivityTypeDetails = (type) => {
     switch (type) {
@@ -38,7 +51,6 @@ export default function RecommendationFeedWidget({
   const handleStartActivity = async (rec) => {
     setActiveActivityId(rec.activity_id);
     try {
-      // Simulate real-time event ingestion based on activity type
       if (rec.activity_type === 'NOTE_READ') {
         await trackNoteRead({
           note_id: `note_${rec.activity_id}`,
@@ -78,15 +90,75 @@ export default function RecommendationFeedWidget({
         duration: 3500,
       });
 
-      if (onActivityComplete) {
-        onActivityComplete();
-      }
-    } catch (err) {
+      onActivityComplete?.();
+    } catch {
       toast.error('Failed to log activity completion.');
     } finally {
       setActiveActivityId(null);
     }
   };
+
+  const dockCharacters = recommendations.length > 0
+    ? recommendations.slice(0, 5).map((rec, idx) => {
+        const style = DOCK_STYLES[idx % DOCK_STYLES.length];
+        const fitPct = Math.round((rec.final_score || 0.8) * 100);
+        return {
+          emoji: style.emoji,
+          name: `Action #${idx + 1}`,
+          online: idx < 3,
+          backgroundColor: style.backgroundColor,
+          gradientColors: style.gradientColors,
+          badgeText: `${fitPct}% Fit`,
+          reminderTitle: rec.title || rec.topic_id.replace(/_/g, ' '),
+          reminderText:
+            rec.recommendation_reason ||
+            'Recommended next best action to close your knowledge gap and boost retention.',
+          metaText: `${rec.topic_id} • ~${rec.estimated_duration_minutes || 25} mins`,
+          payload: rec,
+        };
+      })
+    : [
+        {
+          emoji: '✨',
+          name: 'Sparkle',
+          online: true,
+          backgroundColor: 'bg-indigo-200',
+          gradientColors: '#818cf8, #e0e7ff',
+          reminderTitle: 'Complete Diagnostic to Unlock Reminders',
+          reminderText:
+            'Run your diagnostic assessment above to generate personalized Next Best Action study reminders.',
+        },
+        {
+          emoji: '🧠',
+          name: 'Mentor',
+          online: false,
+          backgroundColor: 'bg-purple-300',
+          gradientColors: '#c084fc, #f3e8ff',
+          reminderTitle: 'Spaced Revision Reminder',
+          reminderText:
+            'Topics below your retention threshold will appear here automatically as actionable reminders.',
+        },
+      ];
+
+  const handleDockMessageSend = async (message, character) => {
+    const topicId = character.payload?.topic_id || 'physics_vectors_basics';
+    const res = await trackDoubtAsked({
+      doubt_id: `dock_${Date.now()}`,
+      topic_id: topicId,
+      question_text: message,
+      showToast: false,
+    });
+    if (res?.success) {
+      toast.success(`Reminder note logged for ${character.reminderTitle}!`, { icon: '🔔' });
+      onActivityComplete?.();
+    } else {
+      toast.success(`Reminder set for ${character.reminderTitle}: "${message}"`, { icon: '🔔' });
+    }
+  };
+
+  const isDarkTheme =
+    typeof document !== 'undefined' &&
+    document.documentElement.classList.contains('dark');
 
   return (
     <div className="rounded-3xl border border-brand-border bg-brand-card p-6 shadow-sm">
@@ -110,6 +182,32 @@ export default function RecommendationFeedWidget({
             </p>
           </div>
         </div>
+      </div>
+
+      {/* Next Best Action Interactive Reminder Dock */}
+      <div className="mt-5 rounded-2xl border border-brand-primary/20 bg-gradient-to-r from-brand-primary/5 via-brand-base/60 to-brand-orange/5 p-5">
+        <div className="flex flex-col items-center text-center mb-3">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-primary">
+            <BellRing className="h-3.5 w-3.5 text-brand-orange" />
+            Next Best Action Reminder Dock
+          </span>
+          <p className="text-xs text-brand-muted mt-1">
+            Tap any action badge below to view your reminder, log a study note, or launch the recommended task.
+          </p>
+        </div>
+
+        <MessageDock
+          characters={dockCharacters}
+          onMessageSend={handleDockMessageSend}
+          onTriggerAction={(rec) => handleStartActivity(rec)}
+          actionLabel="Start Recommended Action"
+          expandedWidth={540}
+          placeholder={(name) => `Add reminder note or doubt for ${name}...`}
+          theme={isDarkTheme ? 'dark' : 'light'}
+          enableAnimations={true}
+          closeOnSend={true}
+          autoFocus={true}
+        />
       </div>
 
       {/* Recommendations Feed Cards */}
@@ -137,10 +235,8 @@ export default function RecommendationFeedWidget({
                 className="group relative rounded-2xl border border-brand-border bg-brand-base/40 p-4.5 hover:border-brand-primary/40 hover:bg-brand-base/80 transition-all shadow-2xs"
               >
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-
                   {/* Left: Rank + Info */}
                   <div className="flex items-start gap-3.5">
-                    {/* Rank Badge */}
                     <div className="flex flex-col items-center justify-center h-11 w-11 rounded-2xl bg-brand-card border border-brand-border text-brand-text shrink-0 shadow-2xs">
                       <span className="text-[10px] font-bold text-brand-muted uppercase">Rank</span>
                       <span className="text-sm font-extrabold text-brand-primary font-jakarta">#{index + 1}</span>
@@ -166,10 +262,9 @@ export default function RecommendationFeedWidget({
                         {rec.title || rec.topic_id.replace(/_/g, ' ')}
                       </h4>
 
-                      {/* Explainable Reasoning Badge */}
                       <p className="text-xs text-brand-muted italic flex items-center gap-1.5 pt-0.5">
                         <Sparkles className="h-3.5 w-3.5 text-brand-orange shrink-0 not-italic" />
-                        "{rec.recommendation_reason || 'Targeted to close prerequisite knowledge gap.'}"
+                        &ldquo;{rec.recommendation_reason || 'Targeted to close prerequisite knowledge gap.'}&rdquo;
                       </p>
                     </div>
                   </div>
@@ -182,6 +277,7 @@ export default function RecommendationFeedWidget({
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => handleStartActivity(rec)}
                       disabled={activeActivityId === rec.activity_id}
                       className="px-4 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-bold uppercase tracking-wider shadow-xs hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
@@ -196,7 +292,6 @@ export default function RecommendationFeedWidget({
                       )}
                     </button>
                   </div>
-
                 </div>
               </motion.div>
             );

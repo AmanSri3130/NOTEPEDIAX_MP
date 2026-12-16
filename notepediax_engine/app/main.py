@@ -34,6 +34,7 @@ from app.database import (
     ensure_adaptive_collections,
     get_mongodb_database,
     get_student_profile,
+    update_student_profile,
 )
 from app.schemas import (
     APIResponse,
@@ -152,7 +153,16 @@ async def onboard_student(payload: StudentProfileCreate):
     """
     Link adaptive state to an existing MongoDB student account.
     """
-    student = get_student_profile(payload.app_user_id)
+    student = update_student_profile(
+        payload.app_user_id,
+        {
+            "academicLevel": payload.academic_level,
+            "targetExam": payload.exam_target,
+            "targetScore": payload.target_score,
+            "dailyAvailableMinutes": payload.daily_available_minutes,
+            "preferredLanguage": payload.preferred_language,
+        },
+    ) or get_student_profile(payload.app_user_id)
     if not student:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -222,10 +232,20 @@ async def submit_diagnostic(student_id: str, payload: DiagnosticSubmission):
             "student_id": student_id,
             "topic_mastery": mastery,
             "retention_scores": retention_scores,
+            "last_diagnostic_at": now_iso,
             "last_updated_at": now_iso,
         }},
         upsert=True,
     )
+
+    # Record diagnostic assessment submission in MongoDB
+    db.diagnostic_assessments.insert_one({
+        "student_id": student_id,
+        "scores": payload.scores,
+        "topic_mastery": mastery,
+        "retention_scores": retention_scores,
+        "created_at": now_iso,
+    })
 
     logger.info("Diagnostic processed  student_id=%s  topics=%d", student_id, len(mastery))
 

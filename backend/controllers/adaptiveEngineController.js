@@ -1,3 +1,5 @@
+import EliteStudent from '../models/EliteStudent.js';
+import FreeStudent from '../models/FreeStudent.js';
 import {
   ensureAdaptiveStudent,
   requestAdaptiveEngine,
@@ -26,6 +28,78 @@ const withStudent = (action) => async (req, res) => {
 
 const studentPath = (studentId, suffix = '') =>
   `/student/${encodeURIComponent(studentId)}${suffix}`;
+
+export const getAdaptiveHealth = async (_req, res) => {
+  try {
+    const result = await requestAdaptiveEngine('/health');
+    return res.json(result);
+  } catch (error) {
+    return sendError(res, error);
+  }
+};
+
+export const onboardAdaptiveStudent = withStudent(async (req, studentId) => {
+  const {
+    academic_level = 'class_12',
+    exam_target = 'JEE_MAIN',
+    target_score = 95,
+    daily_available_minutes = 60,
+    preferred_language = 'en',
+  } = req.body || {};
+
+  const updateFields = {
+    academicLevel: academic_level,
+    targetExam: exam_target,
+    targetScore: Number(target_score),
+    dailyAvailableMinutes: Number(daily_available_minutes),
+    preferredLanguage: preferred_language,
+  };
+
+  const StudentModel = req.user?.role === 'elite_student' ? EliteStudent : FreeStudent;
+  await StudentModel.findByIdAndUpdate(studentId, { $set: updateFields });
+
+  return requestAdaptiveEngine('/student/onboard', {
+    method: 'POST',
+    body: {
+      app_user_id: studentId,
+      academic_level,
+      exam_target,
+      target_score: Number(target_score),
+      daily_available_minutes: Number(daily_available_minutes),
+      preferred_language,
+    },
+  });
+});
+
+export const getAdaptiveState = withStudent(async (_req, studentId) =>
+  requestAdaptiveEngine(studentPath(studentId, '/state'))
+);
+
+export const getAdaptiveRevisionDue = withStudent(async (req, studentId) => {
+  const query = req.query.threshold !== undefined
+    ? `?threshold=${encodeURIComponent(req.query.threshold)}`
+    : '';
+  return requestAdaptiveEngine(studentPath(studentId, `/revision-due${query}`));
+});
+
+export const getAdaptiveRecommendations = withStudent(async (req, studentId) => {
+  const params = new URLSearchParams();
+  if (req.query.limit !== undefined) params.set('limit', String(req.query.limit));
+  if (req.query.use_ml_reranker !== undefined) {
+    params.set('use_ml_reranker', String(req.query.use_ml_reranker));
+  }
+  const suffix = params.toString() ? `/recommendations?${params.toString()}` : '/recommendations';
+  return requestAdaptiveEngine(studentPath(studentId, suffix));
+});
+
+export const getAdaptiveFeatures = withStudent(async (req, studentId) => {
+  const topicId = encodeURIComponent(req.params.topicId);
+  return requestAdaptiveEngine(studentPath(studentId, `/features/${topicId}`));
+});
+
+export const getAdaptiveTodayPlan = withStudent(async (_req, studentId) =>
+  requestAdaptiveEngine(studentPath(studentId, '/plan/today'))
+);
 
 export const getAdaptiveOverview = withStudent(async (_req, studentId) => {
   const [state, recommendations, revisionDue, plan] = await Promise.all([

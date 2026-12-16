@@ -1,49 +1,28 @@
-import axios from 'axios';
+import api from '../utils/api';
 
-// Base API URL for NotepediaX FastAPI Adaptive Learning Engine
-const ENGINE_BASE_URL =
-  import.meta.env.VITE_ENGINE_API_URL ||
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.NEXT_PUBLIC_API_URL ||
-  'http://localhost:8000';
-
-const engineClient = axios.create({
-  baseURL: ENGINE_BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-  timeout: 15000,
-});
-
-// Response interceptor for unified unwrapping and error logging
-engineClient.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    const errorDetail =
-      error.response?.data?.detail ||
-      error.response?.data?.message ||
-      error.message ||
-      'Unknown Engine API error';
-    console.error(`[Engine API Error] ${error.config?.method?.toUpperCase()} ${error.config?.url}:`, errorDetail);
-    return Promise.reject(error);
-  }
-);
+const getApiErrorDetail = (error) =>
+  error.response?.data?.message ||
+  error.response?.data?.detail ||
+  error.message ||
+  'Unknown Engine API error';
 
 /**
  * NotepediaX Adaptive Learning Engine API Service Layer
+ * Proxied through the authenticated Express gateway (/api/adaptive-engine)
+ * so internal engine credentials remain server-side.
  */
 export const engineApi = {
   // ---------------------------------------------------------------------------
   // Health & Diagnostic
   // ---------------------------------------------------------------------------
   async checkHealth() {
-    const res = await engineClient.get('/health');
+    const res = await api.get('/adaptive-engine/health');
     return res.data;
   },
 
   // ---------------------------------------------------------------------------
   // 1. Student Onboarding & Profiles
-  // POST /student/onboard
+  // POST /api/adaptive-engine/onboard
   // ---------------------------------------------------------------------------
   async onboardStudent({ academic_level, exam_target, target_score = 0, daily_available_minutes = 60, preferred_language = 'en' }) {
     const payload = {
@@ -53,32 +32,42 @@ export const engineApi = {
       daily_available_minutes: Number(daily_available_minutes),
       preferred_language,
     };
-    const res = await engineClient.post('/student/onboard', payload);
-    return res.data;
+    try {
+      const res = await api.post('/adaptive-engine/onboard', payload);
+      return res.data;
+    } catch (error) {
+      console.error('[Engine API Error] POST /adaptive-engine/onboard:', getApiErrorDetail(error));
+      throw error;
+    }
   },
 
   // ---------------------------------------------------------------------------
   // 2. Diagnostic Assessment
-  // POST /student/{student_id}/diagnostic
+  // POST /api/adaptive-engine/diagnostic
   // ---------------------------------------------------------------------------
-  async submitDiagnostic(studentId, scores) {
+  async submitDiagnostic(_studentId, scores) {
     const payload = { scores };
-    const res = await engineClient.post(`/student/${studentId}/diagnostic`, payload);
-    return res.data;
+    try {
+      const res = await api.post('/adaptive-engine/diagnostic', payload);
+      return res.data;
+    } catch (error) {
+      console.error('[Engine API Error] POST /adaptive-engine/diagnostic:', getApiErrorDetail(error));
+      throw error;
+    }
   },
 
   // ---------------------------------------------------------------------------
   // 3. Learner State & Topic Mastery
-  // GET /student/{student_id}/state
+  // GET /api/adaptive-engine/state
   // ---------------------------------------------------------------------------
-  async getLearnerState(studentId) {
-    const res = await engineClient.get(`/student/${studentId}/state`);
+  async getLearnerState() {
+    const res = await api.get('/adaptive-engine/state');
     return res.data;
   },
 
   // ---------------------------------------------------------------------------
   // 4. Universal Event Ingestion
-  // POST /student/{student_id}/event
+  // POST /api/adaptive-engine/event
   // ---------------------------------------------------------------------------
   async trackEvent(studentId, { event_type, topic_id, metadata = {}, timestamp = null }) {
     const payload = {
@@ -88,44 +77,44 @@ export const engineApi = {
       metadata,
       ...(timestamp ? { timestamp } : {}),
     };
-    const res = await engineClient.post(`/student/${studentId}/event`, payload);
+    const res = await api.post('/adaptive-engine/event', payload);
     return res.data;
   },
 
   // ---------------------------------------------------------------------------
   // 5. Spaced Revision & Retention Alerts
-  // GET /student/{student_id}/revision-due
+  // GET /api/adaptive-engine/revision-due
   // ---------------------------------------------------------------------------
-  async getRevisionDue(studentId, threshold = null) {
+  async getRevisionDue(_studentId, threshold = null) {
     const params = threshold !== null ? { threshold } : {};
-    const res = await engineClient.get(`/student/${studentId}/revision-due`, { params });
+    const res = await api.get('/adaptive-engine/revision-due', { params });
     return res.data;
   },
 
   // ---------------------------------------------------------------------------
   // 6. ML Feature Vector
-  // GET /student/{student_id}/features/{topic_id}
+  // GET /api/adaptive-engine/features/:topicId
   // ---------------------------------------------------------------------------
-  async getFeatureVector(studentId, topicId) {
-    const res = await engineClient.get(`/student/${studentId}/features/${topicId}`);
+  async getFeatureVector(_studentId, topicId) {
+    const res = await api.get(`/adaptive-engine/features/${encodeURIComponent(topicId)}`);
     return res.data;
   },
 
   // ---------------------------------------------------------------------------
   // 7. Multi-Factor Activity Recommendations
-  // GET /student/{student_id}/recommendations
+  // GET /api/adaptive-engine/recommendations
   // ---------------------------------------------------------------------------
-  async getRecommendations(studentId, limit = 10, useMlReranker = false) {
+  async getRecommendations(_studentId, limit = 10, useMlReranker = false) {
     const params = { limit, use_ml_reranker: useMlReranker };
-    const res = await engineClient.get(`/student/${studentId}/recommendations`, { params });
+    const res = await api.get('/adaptive-engine/recommendations', { params });
     return res.data;
   },
 
   // ---------------------------------------------------------------------------
   // 8. Optimize Daily Study Plan
-  // POST /student/{student_id}/optimize-plan
+  // POST /api/adaptive-engine/plan
   // ---------------------------------------------------------------------------
-  async optimizePlan(studentId, { available_minutes = null, plan_date = null, focus_topics = null } = {}) {
+  async optimizePlan(_studentId, { available_minutes = null, plan_date = null, focus_topics = null } = {}) {
     const payload = {};
     if (available_minutes !== null && available_minutes !== undefined) {
       payload.available_minutes = Number(available_minutes);
@@ -136,24 +125,24 @@ export const engineApi = {
     if (focus_topics && Array.isArray(focus_topics) && focus_topics.length > 0) {
       payload.focus_topics = focus_topics;
     }
-    const res = await engineClient.post(`/student/${studentId}/optimize-plan`, payload);
+    const res = await api.post('/adaptive-engine/plan', payload);
     return res.data;
   },
 
   // ---------------------------------------------------------------------------
   // 9. Today's Scheduled Plan
-  // GET /student/{student_id}/plan/today
+  // GET /api/adaptive-engine/plan/today
   // ---------------------------------------------------------------------------
-  async getTodayPlan(studentId) {
-    const res = await engineClient.get(`/student/${studentId}/plan/today`);
+  async getTodayPlan() {
+    const res = await api.get('/adaptive-engine/plan/today');
     return res.data;
   },
 
   // ---------------------------------------------------------------------------
   // 10. Plan Feedback & Dynamic Adaptive Replan
-  // POST /student/{student_id}/plan/{activity_id}/feedback
+  // POST /api/adaptive-engine/plan/:activityId/feedback
   // ---------------------------------------------------------------------------
-  async submitPlanFeedback(studentId, activityId, {
+  async submitPlanFeedback(_studentId, activityId, {
     status = 'COMPLETED',
     difficulty_feedback = null,
     relevance_feedback = null,
@@ -168,7 +157,7 @@ export const engineApi = {
       ...(performance_score !== null && performance_score !== undefined ? { performance_score: Number(performance_score) } : {}),
       ...(actual_duration_minutes !== null && actual_duration_minutes !== undefined ? { actual_duration_minutes: Number(actual_duration_minutes) } : {}),
     };
-    const res = await engineClient.post(`/student/${studentId}/plan/${activityId}/feedback`, payload);
+    const res = await api.post(`/adaptive-engine/plan/${encodeURIComponent(activityId)}/feedback`, payload);
     return res.data;
   },
 };

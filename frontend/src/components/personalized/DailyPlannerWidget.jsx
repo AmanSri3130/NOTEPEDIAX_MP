@@ -43,7 +43,7 @@ export default function DailyPlannerWidget({
       }
     } catch (err) {
       console.error('Plan optimization failed:', err);
-      toast.error(err.response?.data?.detail || 'Failed to generate study plan.');
+      toast.error(err.response?.data?.message || err.response?.data?.detail || 'Failed to generate study plan.');
     } finally {
       setOptimizing(false);
     }
@@ -66,7 +66,7 @@ export default function DailyPlannerWidget({
       }
     } catch (err) {
       console.error('Feedback submission failed:', err);
-      toast.error(err.response?.data?.detail || 'Failed to submit activity feedback.');
+      toast.error(err.response?.data?.message || err.response?.data?.detail || 'Failed to submit activity feedback.');
     } finally {
       setActingActivityId(null);
     }

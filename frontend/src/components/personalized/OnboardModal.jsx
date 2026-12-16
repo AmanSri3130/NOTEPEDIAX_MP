@@ -5,7 +5,7 @@ import { engineApi } from '../../services/api';
 import toast from 'react-hot-toast';
 
 export default function OnboardModal({ isOpen, onClose, onOnboardSuccess, currentProfile = null }) {
-  const [academicLevel, setAcademicLevel] = useState(currentProfile?.academic_level || 'class_12');
+  const [academicLevel, setAcademicLevel] = useState(currentProfile?.academic_level && currentProfile.academic_level !== 'unspecified' ? currentProfile.academic_level : 'class_12');
   const [examTarget, setExamTarget] = useState(currentProfile?.exam_target || 'JEE_MAIN');
   const [dailyMinutes, setDailyMinutes] = useState(currentProfile?.daily_available_minutes || 60);
   const [targetScore, setTargetScore] = useState(currentProfile?.target_score || 95);
@@ -50,7 +50,12 @@ export default function OnboardModal({ isOpen, onClose, onOnboardSuccess, curren
       }
     } catch (err) {
       console.error('Onboarding failed:', err);
-      toast.error(err.response?.data?.detail || 'Failed to save goals. Please check your connection.');
+      const errMsg = err.response?.data?.message || err.response?.data?.detail;
+      if (err.response?.status === 401) {
+        toast.error('Please sign in first to save your learning goals.');
+      } else {
+        toast.error(errMsg || 'Failed to save goals. Please check your connection.');
+      }
     } finally {
       setSubmitting(false);
     }

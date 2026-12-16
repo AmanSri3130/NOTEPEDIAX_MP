@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { engineApi } from '../services/api';
 import ProfileHeaderWidget from '../components/personalized/ProfileHeaderWidget';
+import SplineSceneBasic from '../components/personalized/SplineSceneBasic';
 import MasteryTrackerWidget from '../components/personalized/MasteryTrackerWidget';
 import RevisionAlertWidget from '../components/personalized/RevisionAlertWidget';
 import RecommendationFeedWidget from '../components/personalized/RecommendationFeedWidget';
@@ -15,9 +17,7 @@ import toast from 'react-hot-toast';
 export default function PersonalizedLearning() {
   const { user } = useAuth();
 
-  const [studentId, setStudentId] = useState(() => {
-    return localStorage.getItem('notepediax_student_id') || user?.id || null;
-  });
+  const studentId = user?.id || user?._id || null;
 
   const [profile, setProfile] = useState(null);
   const [learnerState, setLearnerState] = useState(null);
@@ -25,19 +25,19 @@ export default function PersonalizedLearning() {
   const [recommendations, setRecommendations] = useState([]);
   const [todayPlan, setTodayPlan] = useState(null);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(studentId));
   const [refreshing, setRefreshing] = useState(false);
   const [isOnboardOpen, setIsOnboardOpen] = useState(false);
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('ALL'); // 'ALL' | 'MASTERY' | 'PLAN' | 'RECOMMENDATIONS'
 
-  // Update studentId if user changes
   useEffect(() => {
-    if (user?.id && !studentId) {
-      setStudentId(user.id);
-      localStorage.setItem('notepediax_student_id', user.id);
+    if (studentId) {
+      localStorage.setItem('notepediax_student_id', studentId);
+    } else {
+      localStorage.removeItem('notepediax_student_id');
     }
-  }, [user, studentId]);
+  }, [studentId]);
 
   // Load all intelligence data for the student
   const fetchAllEngineData = useCallback(async (activeId = studentId, showLoading = true) => {
@@ -105,9 +105,8 @@ export default function PersonalizedLearning() {
   }, [studentId, fetchAllEngineData]);
 
   const handleOnboardSuccess = (newStudent) => {
-    setStudentId(newStudent.id);
     setProfile(newStudent);
-    fetchAllEngineData(newStudent.id, true);
+    fetchAllEngineData(newStudent.id || studentId, true);
   };
 
   const handleDiagnosticComplete = () => {
@@ -120,6 +119,12 @@ export default function PersonalizedLearning() {
 
   return (
     <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
+      {/* 0. Adaptive Learning Hub 3D Showcase Carousel */}
+      <SplineSceneBasic
+        onOpenOnboard={() => setIsOnboardOpen(true)}
+        onOpenDiagnostic={() => setIsDiagnosticOpen(true)}
+      />
+
       {/* 1. Header & Goals Widget */}
       <ProfileHeaderWidget
         profile={profile}
@@ -130,8 +135,32 @@ export default function PersonalizedLearning() {
         loading={refreshing}
       />
 
-      {/* If not onboarded yet, show friendly banner */}
-      {!profile && !loading && (
+      {/* If not logged in or not onboarded yet, show friendly banner */}
+      {!user && !loading && (
+        <div className="p-6 rounded-3xl border border-brand-primary/30 bg-brand-primary/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="h-12 w-12 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
+              <AlertCircle className="h-6 w-6" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-brand-text font-jakarta">
+                Sign in to use the Adaptive Learning Hub
+              </h3>
+              <p className="text-xs text-brand-muted mt-0.5">
+                Log in with your student account to save study goals, run the diagnostic assessment, and persist progress in MongoDB.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/login"
+            className="px-5 py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold uppercase tracking-wider hover:opacity-95 shadow-sm transition-all shrink-0"
+          >
+            Sign In
+          </Link>
+        </div>
+      )}
+
+      {user && !profile && !loading && (
         <div className="p-6 rounded-3xl border border-brand-orange/30 bg-brand-orange/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="h-12 w-12 rounded-2xl bg-brand-orange/10 text-brand-orange flex items-center justify-center shrink-0">
@@ -169,11 +198,10 @@ export default function PersonalizedLearning() {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                  activeTab === tab.id
-                    ? 'bg-brand-primary text-white shadow-xs'
-                    : 'text-brand-muted hover:text-brand-text hover:bg-brand-primary-light'
-                }`}
+                className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === tab.id
+                  ? 'bg-brand-primary text-white shadow-xs'
+                  : 'text-brand-muted hover:text-brand-text hover:bg-brand-primary-light'
+                  }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 {tab.label}
@@ -243,6 +271,7 @@ export default function PersonalizedLearning() {
 
       {/* Onboarding & Goals Modal */}
       <OnboardModal
+        key={`${profile?.id || studentId || 'guest'}-${profile?.exam_target || ''}-${profile?.academic_level || ''}-${profile?.daily_available_minutes || ''}`}
         isOpen={isOnboardOpen}
         onClose={() => setIsOnboardOpen(false)}
         onOnboardSuccess={handleOnboardSuccess}

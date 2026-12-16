@@ -11,6 +11,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import useCart from '../hooks/useCart';
+import BookCarousel3D from '../components/notes/BookCarousel3D';
 
 export default function Notes() {
   const { user } = useAuth();
@@ -180,6 +181,11 @@ export default function Notes() {
         <p className="text-brand-muted text-xs sm:text-sm mt-3 max-w-xl mx-auto leading-relaxed">
           Access high-yield handwritten chapters, formula summaries, and solved board questions uploaded by rankers.
         </p>
+      </div>
+
+      {/* 3D Bookshelf Carousel Showcase */}
+      <div className="mb-12 rounded-3xl border border-brand-border bg-brand-card shadow-sm overflow-hidden relative h-[560px] sm:h-[600px]">
+        <BookCarousel3D initialIndex={7} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

@@ -48,7 +48,12 @@ export default function DiagnosticModal({ isOpen, onClose, studentId, onDiagnost
       }
     } catch (err) {
       console.error('Diagnostic submission failed:', err);
-      toast.error(err.response?.data?.detail || 'Failed to submit diagnostic assessment.');
+      const errMsg = err.response?.data?.message || err.response?.data?.detail;
+      if (err.response?.status === 401) {
+        toast.error('Please sign in first to submit your diagnostic assessment.');
+      } else {
+        toast.error(errMsg || 'Failed to submit diagnostic assessment.');
+      }
     } finally {
       setSubmitting(false);
     }

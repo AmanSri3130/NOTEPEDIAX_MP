@@ -14,6 +14,24 @@ export default {
         'vedantu-green':   '#3AA348',
 
         // Semantic tokens
+        'background':      'var(--bg-base)',
+        'foreground':      'var(--text-primary)',
+        'card': {
+          DEFAULT:         'var(--bg-card)',
+          foreground:      'var(--text-primary)',
+        },
+        'secondary': {
+          DEFAULT:         'var(--bg-subtle)',
+          foreground:      'var(--text-primary)',
+        },
+        'muted': {
+          DEFAULT:         'var(--bg-muted)',
+          foreground:      'var(--text-muted)',
+        },
+        'primary': {
+          DEFAULT:         'var(--primary)',
+          foreground:      '#FFFFFF',
+        },
         'bg-base':         'var(--bg-base)',
         'bg-subtle':       'var(--bg-subtle)',
         'bg-section':      'var(--bg-section-purple)',

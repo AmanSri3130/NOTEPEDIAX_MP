@@ -7,6 +7,10 @@ const freeStudentSchema = new mongoose.Schema({
   password_hash: { type: String, required: true },
   role: { type: String, default: 'free_student' },
   targetExam: { type: String },
+  academicLevel: { type: String, default: 'class_12' },
+  targetScore: { type: Number, min: 0, default: 95 },
+  dailyAvailableMinutes: { type: Number, min: 10, max: 720, default: 60 },
+  preferredLanguage: { type: String, default: 'en' },
   xp: { type: Number, min: 0, default: 0 },
   level: { type: Number, min: 1, default: 1 },
   // Additional complete details for free students

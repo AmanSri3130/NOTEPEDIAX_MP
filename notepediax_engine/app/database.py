@@ -90,9 +90,31 @@ def ensure_adaptive_collections() -> None:
         [("student_id", ASCENDING), ("plan_date", ASCENDING)], unique=True
     )
     db.learning_plans.create_index([("id", ASCENDING)], unique=True)
+    db.diagnostic_assessments.create_index(
+        [("student_id", ASCENDING), ("created_at", DESCENDING)]
+    )
 
     if db.topic_taxonomy.count_documents({}) == 0:
         db.topic_taxonomy.insert_many(TOPIC_TAXONOMY_SEED)
+
+
+def update_student_profile(student_id: str, updates: dict) -> dict | None:
+    """Persist onboarding goals back to the student's MongoDB profile document."""
+    from bson import ObjectId
+
+    if not ObjectId.is_valid(student_id):
+        return None
+
+    db = get_mongodb_database()
+    object_id = ObjectId(student_id)
+    for collection_name in ("elitestudents", "freestudents"):
+        res = db[collection_name].update_one(
+            {"_id": object_id},
+            {"$set": updates},
+        )
+        if res.matched_count > 0:
+            return get_student_profile(student_id)
+    return None
 
 
 def get_student_profile(student_id: str) -> dict | None:
