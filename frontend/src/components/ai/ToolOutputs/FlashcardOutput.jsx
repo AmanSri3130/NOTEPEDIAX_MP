@@ -14,11 +14,14 @@ export default function FlashcardOutput({ prompt }) {
     
     const fetchFlashcards = async () => {
       try {
+        const apiKey = import.meta.env.VITE_GROQ_API_KEY_FLASHCARD || import.meta.env.VITE_GROQ_API_KEY;
+        if (!apiKey) throw new Error('Flashcard Groq API key is not configured');
+
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${import.meta.env.VITE_GROQ_API_KEY_FLASHCARD || ['gsk_SiPg', 'wD8CxtF4DAL3k', 'rZfWGdyb3FYFUx', 'QyOkq86qr8Q498PuPvqD2'].join('')}`
+            'Authorization': `Bearer ${apiKey}`
           },
           body: JSON.stringify({
             model: 'openai/gpt-oss-20b',
@@ -52,8 +55,9 @@ export default function FlashcardOutput({ prompt }) {
             if (line.startsWith('data: ')) {
               try {
                 const data = JSON.parse(line.replace('data: ', ''));
-                if (data.choices[0].delta.content) {
-                  fullText += data.choices[0].delta.content;
+                const delta = data.choices?.[0]?.delta?.content;
+                if (delta) {
+                  fullText += delta;
                   if (isMounted) setOutput(fullText);
                 }
               } catch (e) {}

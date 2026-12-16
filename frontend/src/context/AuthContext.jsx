@@ -48,10 +48,11 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const login = async (email, password) => {
+  const login = async (email, password, role) => {
     try {
       setLoading(true);
-      const { data } = await api.post('/auth/login', { email, password });
+      const payload = role ? { email, password, role } : { email, password };
+      const { data } = await api.post('/auth/login', payload);
 
       if (data.success) {
         setUser(data.data);

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Course from '../models/Course.js';
 import Enrollment from '../models/Enrollment.js';
+import { recordStudentActivity } from '../services/activityService.js';
 
 const getCourseId = (value) => {
   if (value && typeof value === 'object') {
@@ -31,7 +32,7 @@ export const createEnrollment = async (req, res) => {
   }
 
   try {
-    const course = await Course.model.findById(courseId).select('price').lean();
+    const course = await Course.model.findById(courseId).select('price title').lean();
     if (!course) {
       return res.status(404).json({ success: false, message: 'Course not found.' });
     }
@@ -47,6 +48,12 @@ export const createEnrollment = async (req, res) => {
       { $set: { status: 'active' }, $setOnInsert: { userId, courseId } },
       { new: true, upsert: true, runValidators: true }
     ).populate('courseId');
+
+    await recordStudentActivity({
+      userId,
+      type: 'course_enrolled',
+      metadata: { courseId: String(courseId), courseName: course.title || 'Course' },
+    });
 
     return res.status(201).json({ success: true, data: enrollment });
   } catch (error) {

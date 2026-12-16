@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { engineApi } from '../services/api';
+import { engineApi } from '../services/adaptiveEngineService';
 import toast from 'react-hot-toast';
 
 /**
@@ -11,11 +11,10 @@ import toast from 'react-hot-toast';
 export function useTrackLearningEvent() {
   const { user } = useAuth();
 
-  // Resolve active student ID from auth session or local cache
+  // Resolve active student ID from authenticated Elite Student session
   const getActiveStudentId = useCallback(() => {
-    if (user?.id) return user.id;
-    const storedStudentId = localStorage.getItem('notepediax_student_id');
-    return storedStudentId || null;
+    if (user?.role !== 'elite_student') return null;
+    return user?._id || user?.id || null;
   }, [user]);
 
   /**

@@ -14,7 +14,7 @@ export const registerUser = async (req, res) => {
       return res.status(400).json({ success: false, message: 'User already exists' });
     }
 
-    const targetRole = role || 'student';
+    const targetRole = role === 'elite_student' || role === 'teacher' ? role : 'free_student';
     const user = await User.create({
       name,
       email,
@@ -49,13 +49,33 @@ export const registerUser = async (req, res) => {
 // @route   POST /api/auth/login
 // @access  Public
 export const loginUser = async (req, res) => {
-  const { email, phone, password } = req.body;
+  const { email, phone, password, role } = req.body;
+  const allowedRoles = new Set(['free_student', 'elite_student', 'teacher']);
+  if (role && !allowedRoles.has(role)) {
+    return res.status(400).json({ success: false, message: 'Invalid login tier selected.' });
+  }
 
   try {
-    const user = await User.findOne({ email, phone });
+    const user = await User.findOne({ email, phone, role });
+
+    if (!user && role) {
+      const otherAccount = await User.findOne({ email, phone });
+      if (otherAccount && (await User.matchPassword(password, otherAccount.password_hash))) {
+        const tierLabel = otherAccount.role === 'elite_student'
+          ? 'Elite Tier Student'
+          : otherAccount.role === 'free_student'
+            ? 'Free Tier Student'
+            : 'Teacher';
+        return res.status(403).json({
+          success: false,
+          message: `This account is registered as ${tierLabel}. Please select ${tierLabel} to log in.`,
+        });
+      }
+    }
 
     if (user && (await User.matchPassword(password, user.password_hash))) {
-      generateToken(res, user._id, user.role);
+      const normalizedRole = user.role === 'student' ? 'free_student' : user.role;
+      generateToken(res, user._id, normalizedRole);
 
       res.json({
         success: true,
@@ -65,7 +85,7 @@ export const loginUser = async (req, res) => {
           name: user.name,
           email: user.email,
           phone: user.phone,
-          role: user.role,
+          role: normalizedRole,
         },
       });
     } else {

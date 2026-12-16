@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import ZoomClass from '../models/ZoomClass.js';
 import ZoomRegistration from '../models/ZoomRegistration.js';
+import { recordStudentActivity } from '../services/activityService.js';
 
 const getUserId = (req) => String(req.user?._id || req.user?.id || '');
 
@@ -71,6 +72,12 @@ export const joinClass = async (req, res) => {
     if (!classInfo.joinUrl) {
       return res.status(503).json({ success: false, message: 'The instructor has not configured a meeting link yet' });
     }
+
+    await recordStudentActivity({
+      userId: getUserId(req),
+      type: 'live_class_joined',
+      metadata: { classId: String(classId), className: classInfo.title || 'Live Class' },
+    });
 
     return res.json({ success: true, joinUrl: classInfo.joinUrl });
   } catch (error) {

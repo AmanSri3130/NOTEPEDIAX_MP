@@ -4,11 +4,21 @@ import FreeStudent from './FreeStudent.js';
 import Teacher from './Teacher.js';
 
 export const User = {
-  async findOne({ email, phone, id }) {
+  async findOne({ email, phone, id, role } = {}) {
     let query = {};
     if (email) query.email = email.toLowerCase();
     if (phone) query.phone = phone;
     if (id) query._id = id;
+
+    if (role === 'elite_student') {
+      return await EliteStudent.findOne(query);
+    }
+    if (role === 'free_student') {
+      return await FreeStudent.findOne(query);
+    }
+    if (role === 'teacher' || role === 'instructor') {
+      return await Teacher.findOne(query);
+    }
 
     let user = await EliteStudent.findOne(query);
     if (!user) user = await FreeStudent.findOne(query);

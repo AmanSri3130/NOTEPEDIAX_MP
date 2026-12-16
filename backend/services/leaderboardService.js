@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import ActivityLog from '../models/ActivityLog.js';
 import EliteStudent from '../models/EliteStudent.js';
 import Enrollment from '../models/Enrollment.js';
 import FreeStudent from '../models/FreeStudent.js';
@@ -109,6 +110,134 @@ export const rankLeaderboardRows = (students, enrolledStudents, watchTimes) =>
     })
     .sort((a, b) => b.xp - a.xp || b.watchTimeSeconds - a.watchTimeSeconds || a.name.localeCompare(b.name))
     .map((student, index) => ({ ...student, rank: index + 1 }));
+
+export const calculateActivityScore = ({
+  xp = 0,
+  completedLessons = 0,
+  watchTimeSeconds = 0,
+  enrolledCount = 0,
+  activityCount = 0,
+} = {}) => (
+  Math.max(0, Number(xp) || 0)
+  + Math.max(0, Number(completedLessons) || 0) * 20
+  + Math.floor(Math.max(0, Number(watchTimeSeconds) || 0) / 60) * 2
+  + Math.max(0, Number(enrolledCount) || 0) * 15
+  + Math.max(0, Number(activityCount) || 0) * 5
+);
+
+export const rankStudentsByActivity = (students = []) => {
+  const scored = students.map((student) => {
+    const id = String(student.id || student._id);
+    const xp = Number.isFinite(Number(student.xp)) ? Math.max(0, Number(student.xp)) : 0;
+    const completedLessons = Math.max(0, Number(student.completedLessons) || 0);
+    const watchTimeSeconds = Math.max(0, Number(student.watchTimeSeconds) || 0);
+    const enrolledCount = Math.max(0, Number(student.enrolledCount) || 0);
+    const activityCount = Math.max(0, Number(student.activityCount) || 0);
+    const activityScore = calculateActivityScore({
+      xp,
+      completedLessons,
+      watchTimeSeconds,
+      enrolledCount,
+      activityCount,
+    });
+    return {
+      id,
+      name: String(student.name || 'Student'),
+      xp,
+      completedLessons,
+      watchTimeSeconds,
+      enrolledCount,
+      activityCount,
+      activityScore,
+    };
+  });
+
+  const active = scored
+    .filter((entry) => entry.activityScore > 0)
+    .sort((a, b) => (
+      b.activityScore - a.activityScore
+      || b.xp - a.xp
+      || b.completedLessons - a.completedLessons
+      || b.watchTimeSeconds - a.watchTimeSeconds
+      || a.name.localeCompare(b.name)
+    ))
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+
+  const rankById = new Map(active.map((entry) => [entry.id, entry]));
+  return scored.map((entry) => rankById.get(entry.id) || { ...entry, rank: null });
+};
+
+export const getAutomatedStudentRank = async (userId, role) => {
+  const empty = {
+    rank: null,
+    activityScore: 0,
+    totalRankedStudents: 0,
+    totalCohortStudents: 0,
+  };
+  if (!userId || (role !== 'elite_student' && role !== 'free_student')) {
+    return empty;
+  }
+  if (mongoose.connection.readyState !== 1) {
+    return empty;
+  }
+
+  const studentModel = role === 'elite_student' ? EliteStudent : FreeStudent;
+  const students = await studentModel.find().select('name xp').lean();
+  if (!students.length) return empty;
+
+  const studentIds = students.map((s) => String(s._id));
+  const studentIdCandidates = [...studentIds, ...students.map((s) => s._id)];
+  const [enrollmentRows, progressRows, activityRows] = await Promise.all([
+    Enrollment.model.aggregate([
+      { $match: { userId: { $in: studentIdCandidates }, status: { $ne: 'cancelled' } } },
+      { $group: { _id: { $toString: '$userId' }, count: { $sum: 1 } } },
+    ]),
+    LessonProgress.model.aggregate([
+      { $match: { userId: { $in: studentIdCandidates } } },
+      {
+        $group: {
+          _id: { $toString: '$userId' },
+          completedLessons: { $sum: { $cond: ['$isCompleted', 1, 0] } },
+          watchTimeSeconds: { $sum: { $ifNull: ['$totalWatchSeconds', 0] } },
+        },
+      },
+    ]),
+    ActivityLog.model.aggregate([
+      { $match: { $or: [{ userId: { $in: studentIdCandidates } }, { user_id: { $in: studentIdCandidates } }] } },
+      { $group: { _id: { $toString: { $ifNull: ['$userId', '$user_id'] } }, count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const enrolledMap = new Map(enrollmentRows.map((r) => [String(r._id), r.count]));
+  const progressMap = new Map(progressRows.map((r) => [String(r._id), r]));
+  const activityMap = new Map(activityRows.map((r) => [String(r._id), r.count]));
+
+  const ranked = rankStudentsByActivity(
+    students.map((s) => {
+      const id = String(s._id);
+      const prog = progressMap.get(id);
+      return {
+        id,
+        name: s.name,
+        xp: s.xp || 0,
+        completedLessons: prog?.completedLessons || 0,
+        watchTimeSeconds: prog?.watchTimeSeconds || 0,
+        enrolledCount: enrolledMap.get(id) || 0,
+        activityCount: activityMap.get(id) || 0,
+      };
+    })
+  );
+
+  const current = ranked.find((entry) => entry.id === String(userId));
+  const totalRankedStudents = ranked.filter((entry) => entry.rank !== null).length;
+
+  return {
+    rank: current?.rank ?? null,
+    activityScore: current?.activityScore ?? 0,
+    totalRankedStudents,
+    totalCohortStudents: students.length,
+  };
+};
 
 export const getLeaderboard = async (req, res) => {
   const role = req.user?.role;

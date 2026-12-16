@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { engineApi } from '../services/api';
+import { engineApi } from '../services/adaptiveEngineService';
 import ProfileHeaderWidget from '../components/personalized/ProfileHeaderWidget';
 import MasteryTrackerWidget from '../components/personalized/MasteryTrackerWidget';
 import RevisionAlertWidget from '../components/personalized/RevisionAlertWidget';
@@ -9,21 +10,19 @@ import DailyPlannerWidget from '../components/personalized/DailyPlannerWidget';
 import OnboardModal from '../components/personalized/OnboardModal';
 import DiagnosticModal from '../components/personalized/DiagnosticModal';
 import CosmicLoader from '../components/animations/CosmicLoader';
-import { Sparkles, Brain, AlertCircle, RefreshCw, Layers, Compass, Calendar } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { Sparkles, Brain, Layers, Compass, Calendar, Lock } from 'lucide-react';
 
 export default function PersonalizedLearning() {
   const { user } = useAuth();
-
-  const [studentId, setStudentId] = useState(() => {
-    return localStorage.getItem('notepediax_student_id') || user?.id || null;
-  });
+  const isElite = user?.role === 'elite_student';
+  const studentId = isElite ? (user?._id || user?.id || null) : null;
 
   const [profile, setProfile] = useState(null);
   const [learnerState, setLearnerState] = useState(null);
   const [revisionDue, setRevisionDue] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
   const [todayPlan, setTodayPlan] = useState(null);
+  const [errorMessage, setErrorMessage] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -31,17 +30,18 @@ export default function PersonalizedLearning() {
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('ALL'); // 'ALL' | 'MASTERY' | 'PLAN' | 'RECOMMENDATIONS'
 
-  // Update studentId if user changes
-  useEffect(() => {
-    if (user?.id && !studentId) {
-      setStudentId(user.id);
-      localStorage.setItem('notepediax_student_id', user.id);
-    }
-  }, [user, studentId]);
+  // Load all adaptive intelligence data securely via the Node API gateway
+  const applyOverview = useCallback((data) => {
+    setProfile(data.profile || null);
+    setLearnerState(data.learnerState || null);
+    setRevisionDue(data.revisionDue || { topics_due: data.topicsDue || [], threshold: 0.5 });
+    setRecommendations(data.recommendations || []);
+    setTodayPlan(data.plan || null);
+    setErrorMessage('');
+  }, []);
 
-  // Load all intelligence data for the student
-  const fetchAllEngineData = useCallback(async (activeId = studentId, showLoading = true) => {
-    if (!activeId) {
+  const fetchAllEngineData = useCallback(async (showLoading = true) => {
+    if (!isElite) {
       setLoading(false);
       return;
     }
@@ -50,73 +50,86 @@ export default function PersonalizedLearning() {
     else setRefreshing(true);
 
     try {
-      // 1. Fetch learner state + profile
-      try {
-        const stateRes = await engineApi.getLearnerState(activeId);
-        if (stateRes.success && stateRes.data) {
-          setProfile(stateRes.data.profile);
-          setLearnerState(stateRes.data.learner_state);
-        }
-      } catch (err) {
-        console.warn('Learner state not found yet (new student):', err.message);
+      const overviewRes = await engineApi.getOverview();
+      if (overviewRes.success && overviewRes.data) {
+        applyOverview(overviewRes.data);
       }
-
-      // 2. Fetch revision due items
-      try {
-        const revRes = await engineApi.getRevisionDue(activeId);
-        if (revRes.success && revRes.data) {
-          setRevisionDue(revRes.data);
-        }
-      } catch (err) {
-        console.warn('Revision due fetch warning:', err.message);
-      }
-
-      // 3. Fetch recommendations
-      try {
-        const recRes = await engineApi.getRecommendations(activeId, 8);
-        if (recRes.success && recRes.data) {
-          setRecommendations(recRes.data.recommendations || []);
-        }
-      } catch (err) {
-        console.warn('Recommendations fetch warning:', err.message);
-      }
-
-      // 4. Fetch today's study plan
-      try {
-        const planRes = await engineApi.getTodayPlan(activeId);
-        if (planRes.success && planRes.data) {
-          setTodayPlan(planRes.data);
-        }
-      } catch (err) {
-        console.warn('Today plan fetch warning:', err.message);
-      }
+    } catch (err) {
+      setErrorMessage(
+        err.response?.data?.message ||
+        'Could not reach the Adaptive Learning Engine. Ensure the engine service is running.'
+      );
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [studentId]);
+  }, [isElite, applyOverview]);
 
   useEffect(() => {
-    if (studentId) {
-      fetchAllEngineData(studentId, true);
-    } else {
-      setLoading(false);
-    }
-  }, [studentId, fetchAllEngineData]);
+    if (!isElite) return undefined;
+    let active = true;
+    engineApi.getOverview()
+      .then((overviewRes) => {
+        if (active && overviewRes.success && overviewRes.data) {
+          applyOverview(overviewRes.data);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setErrorMessage(
+            err.response?.data?.message ||
+            'Could not reach the Adaptive Learning Engine. Ensure the engine service is running.'
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isElite, applyOverview]);
 
   const handleOnboardSuccess = (newStudent) => {
-    setStudentId(newStudent.id);
     setProfile(newStudent);
-    fetchAllEngineData(newStudent.id, true);
+    fetchAllEngineData(true);
   };
 
   const handleDiagnosticComplete = () => {
-    fetchAllEngineData(studentId, false);
+    fetchAllEngineData(false);
   };
 
   const handleDataRefresh = () => {
-    fetchAllEngineData(studentId, false);
+    fetchAllEngineData(false);
   };
+
+  if (!isElite) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center px-4">
+        <div className="max-w-lg w-full rounded-3xl border border-brand-border bg-brand-card p-8 text-center space-y-4 shadow-sm">
+          <div className="h-14 w-14 rounded-2xl bg-brand-orange/10 text-brand-orange flex items-center justify-center mx-auto">
+            <Lock className="h-7 w-7" />
+          </div>
+          <h1 className="text-xl font-bold text-brand-text font-jakarta">
+            Elite Adaptive Learning Hub
+          </h1>
+          <p className="text-sm text-brand-muted">
+            {user
+              ? 'Personalized mastery tracking, spaced-revision alerts, and adaptive daily planning are available for Elite Student accounts.'
+              : 'Sign in with an Elite Student account to access your personalized adaptive learning engine.'}
+          </p>
+          <div className="pt-2 flex justify-center gap-3">
+            <Link
+              to={user ? '/courses' : '/login'}
+              className="px-5 py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold uppercase tracking-wider hover:opacity-95 transition-all"
+            >
+              {user ? 'Explore Courses' : 'Sign In'}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
@@ -130,8 +143,14 @@ export default function PersonalizedLearning() {
         loading={refreshing}
       />
 
+      {errorMessage && (
+        <div className="p-4 rounded-2xl border border-rose-500/30 bg-rose-500/5 text-xs font-medium text-rose-500">
+          {errorMessage}
+        </div>
+      )}
+
       {/* If not onboarded yet, show friendly banner */}
-      {!profile && !loading && (
+      {!profile && !loading && !errorMessage && (
         <div className="p-6 rounded-3xl border border-brand-orange/30 bg-brand-orange/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="h-12 w-12 rounded-2xl bg-brand-orange/10 text-brand-orange flex items-center justify-center shrink-0">
@@ -183,7 +202,7 @@ export default function PersonalizedLearning() {
         </div>
 
         <span className="hidden sm:inline-block text-[11px] font-semibold text-brand-muted font-mono">
-          Engine v0.3.0 • Online Supabase
+          Engine v0.3.0 • Adaptive Core
         </span>
       </div>
 

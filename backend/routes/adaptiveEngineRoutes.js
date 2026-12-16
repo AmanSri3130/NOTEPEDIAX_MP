@@ -2,6 +2,7 @@ import express from 'express';
 import {
   generateAdaptivePlan,
   getAdaptiveOverview,
+  onboardAdaptiveStudent,
   submitAdaptiveDiagnostic,
   submitAdaptiveEvent,
   submitAdaptivePlanFeedback,
@@ -13,6 +14,7 @@ const router = express.Router();
 router.use(protect, authorize('elite_student'));
 
 router.get('/overview', getAdaptiveOverview);
+router.post('/onboard', onboardAdaptiveStudent);
 router.post('/plan', generateAdaptivePlan);
 router.post('/event', submitAdaptiveEvent);
 router.post('/diagnostic', submitAdaptiveDiagnostic);

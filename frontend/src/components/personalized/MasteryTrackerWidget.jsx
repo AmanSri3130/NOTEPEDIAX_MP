@@ -1,15 +1,14 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  BarChart3, CheckCircle, AlertCircle, HelpCircle,
-  Flame, Zap, BookOpen, Clock, ArrowUpRight, Play, Check
+  BarChart3, AlertCircle, Zap, Clock, Check
 } from 'lucide-react';
 import useTrackLearningEvent from '../../hooks/useTrackLearningEvent';
+import { TOPIC_METADATA } from '../../services/adaptiveEngineService';
 
 export default function MasteryTrackerWidget({
   learnerState,
   onTopicEventEmitted,
-  loading = false,
 }) {
   const [subjectFilter, setSubjectFilter] = useState('ALL');
   const [simulatingTopic, setSimulatingTopic] = useState(null);
@@ -17,16 +16,7 @@ export default function MasteryTrackerWidget({
 
   const topicMastery = learnerState?.topic_mastery || {};
   const retentionScores = learnerState?.retention_scores || {};
-
-  // Human-readable titles mapping for taxonomy topics
-  const topicMeta = {
-    physics_vectors_basics: { title: 'Vectors & Coordinate Algebra', subject: 'Physics', icon: '📐' },
-    physics_kinematics_1d: { title: 'Kinematics: 1D Rectilinear Motion', subject: 'Physics', icon: '🏎️' },
-    physics_electrostatics_ef: { title: 'Electrostatics: Electric Fields & Flux', subject: 'Physics', icon: '⚡' },
-    physics_electrostatics_pot: { title: 'Electrostatic Potential & Capacitance', subject: 'Physics', icon: '🔋' },
-    chemistry_mole_concept: { title: 'Mole Concept & Stoichiometry', subject: 'Chemistry', icon: '🧪' },
-    maths_calculus_limits: { title: 'Calculus: Limits & Continuity', subject: 'Maths', icon: '♾️' },
-  };
+  const topicMeta = TOPIC_METADATA;
 
   const topicKeys = Object.keys(topicMastery);
 

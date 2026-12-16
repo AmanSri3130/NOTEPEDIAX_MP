@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   Calendar, Clock, CheckCircle2, XCircle, ThumbsUp,
-  ThumbsDown, Coffee, Sparkles, RefreshCw, Zap,
-  BookOpen, Video, HelpCircle, ArrowRight, Play, AlertCircle
+  ThumbsDown, Coffee, Sparkles, RefreshCw
 } from 'lucide-react';
-import { engineApi } from '../../services/api';
+import { engineApi } from '../../services/adaptiveEngineService';
 import toast from 'react-hot-toast';
 
 export default function DailyPlannerWidget({

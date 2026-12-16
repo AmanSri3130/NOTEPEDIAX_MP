@@ -57,6 +57,7 @@ test('dashboard overview returns MongoDB enrollment and completion data', async 
     assert.equal(responseBody.success, true);
     assert.equal(responseBody.data.stats.enrolledCount, 2);
     assert.equal(responseBody.data.stats.lecturesDone, 3);
+    assert.equal(responseBody.data.stats.rank, null);
     assert.equal(responseBody.data.resumeCourse.title, 'Physics');
     assert.equal(responseBody.data.resumeCourse.completionPercent, 50);
     assert.equal(enrollmentQuery.status.$ne, 'cancelled');

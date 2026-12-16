@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Coupon from '../models/Coupon.js';
 import Enrollment from '../models/Enrollment.js';
 import Order from '../models/Order.js';
+import { recordStudentActivity } from '../services/activityService.js';
 
 const getUserId = (req) => String(req.user?._id || req.user?.id || '');
 
@@ -79,6 +80,17 @@ export const verifyAdminPayment = async (req, res) => {
     order.status = 'verified';
     order.verifiedAt = new Date();
     await order.save();
+    await Promise.all(
+      order.items.map((item) =>
+        recordStudentActivity({
+          userId: order.userId,
+          type: item.itemType === 'course' ? 'course_enrolled' : 'note_purchased',
+          metadata: item.itemType === 'course'
+            ? { courseId: item.itemId, courseName: item.title }
+            : { noteId: item.itemId, noteName: item.title },
+        })
+      )
+    );
     req.app.get('io')?.emit(`payment_verified_${order.userId}`, { orderNumber: order.orderNumber });
     return res.json({ success: true, data: order });
   } catch (error) {
