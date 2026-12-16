@@ -1,38 +1,32 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   AlertTriangle, Clock, RotateCcw, Sparkles,
-  CheckCircle2, ArrowRight, BookOpen, Brain, Zap
+  CheckCircle2
 } from 'lucide-react';
 import useTrackLearningEvent from '../../hooks/useTrackLearningEvent';
+import { TOPIC_METADATA } from '../../services/adaptiveEngineService';
 import toast from 'react-hot-toast';
 
 export default function RevisionAlertWidget({
   revisionDueData,
   onRevisionActionComplete,
-  loading = false,
 }) {
   const [revisingTopicId, setRevisingTopicId] = useState(null);
   const { trackFlashcardReview } = useTrackLearningEvent();
 
   const topicsDue = revisionDueData?.topics_due || [];
   const threshold = revisionDueData?.threshold !== undefined ? revisionDueData.threshold : 0.5;
-
-  const topicTitles = {
-    physics_vectors_basics: 'Vectors & Coordinate Algebra',
-    physics_kinematics_1d: 'Kinematics: 1D Rectilinear Motion',
-    physics_electrostatics_ef: 'Electrostatics: Electric Fields & Flux',
-    physics_electrostatics_pot: 'Electrostatic Potential & Capacitance',
-    chemistry_mole_concept: 'Mole Concept & Stoichiometry',
-    maths_calculus_limits: 'Calculus: Limits & Continuity',
-  };
+  const topicTitles = Object.fromEntries(
+    Object.entries(TOPIC_METADATA).map(([id, meta]) => [id, meta.title])
+  );
 
   const handleReviseNow = async (topic) => {
     setRevisingTopicId(topic.topic_id);
     try {
       // Emit flashcard review event with high confidence to restore retention
       await trackFlashcardReview({
-        card_id: `flashcard_rev_${Date.now()}`,
+        card_id: `flashcard_rev_${topic.topic_id}`,
         topic_id: topic.topic_id,
         recalled_correctly: true,
         confidence_rating: 5,
@@ -47,7 +41,7 @@ export default function RevisionAlertWidget({
       if (onRevisionActionComplete) {
         onRevisionActionComplete();
       }
-    } catch (err) {
+    } catch {
       toast.error('Failed to log revision event.');
     } finally {
       setRevisingTopicId(null);

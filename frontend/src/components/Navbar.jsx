@@ -219,6 +219,16 @@ export default function Navbar() {
                         <Sparkles className="h-4 w-4 text-brand-orange" />
                         Adaptive Learning
                       </Link>
+                      {(user.role === 'elite_student' || user.role === 'teacher') && (
+                        <Link
+                          to="/deep-research"
+                          onClick={() => setDropdownOpen(false)}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-brand-text hover:bg-brand-primary-light"
+                        >
+                          <Compass className="h-4 w-4 text-indigo-500" />
+                          Deep Research Agent
+                        </Link>
+                      )}
                       {(user.role === 'admin' || user.role === 'school_admin') && (
                         <Link
                           to="/admin/payments"

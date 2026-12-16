@@ -9,6 +9,8 @@ import Lesson from '../models/Lesson.js';
 import LessonProgress from '../models/LessonProgress.js';
 import FreeStudent from '../models/FreeStudent.js';
 import Order from '../models/Order.js';
+import { buildActivitySummary, recordStudentActivity } from '../services/activityService.js';
+import { getAutomatedStudentRank } from '../services/leaderboardService.js';
 
 const findLessonCourseId = async (lesson) => {
   let courseId = lesson.courseId || lesson.course_id || lesson.course;
@@ -25,7 +27,7 @@ const findLessonCourseId = async (lesson) => {
   return courseId || null;
 };
 
-const awardLessonXpOnce = async (progress, req) => {
+const awardLessonXpOnce = async (progress, req, lessonTitle = 'Lesson') => {
   if (!progress.isCompleted || progress.xpAwarded) return;
 
   const claimed = await LessonProgress.model.findOneAndUpdate(
@@ -37,11 +39,22 @@ const awardLessonXpOnce = async (progress, req) => {
 
   const studentModel = req.user.role === 'elite_student' ? EliteStudent : FreeStudent;
   await studentModel.updateOne({ _id: req.user.id }, { $inc: { xp: 10 } });
+  await recordStudentActivity({
+    userId: req.user.id,
+    type: 'lesson_completed',
+    metadata: {
+      lessonId: String(progress.lessonId),
+      courseId: String(progress.courseId),
+      lessonName: lessonTitle,
+    },
+  });
 };
 
 // Get dashboard overview stats
 export const getOverview = async (req, res) => {
-  const userId = req.user?.id;
+  const userId = req.user?.id || req.user?._id;
+  const userIdStr = userId ? String(userId) : '';
+  const isDbConnected = mongoose.connection.readyState === 1;
 
   try {
     const [enrolledCount, lecturesDone, lastEnrollment] = await Promise.all([
@@ -52,6 +65,43 @@ export const getOverview = async (req, res) => {
         .populate('courseId')
         .lean(),
     ]);
+
+    let recentLogs = [];
+    let heatmap = {};
+    let streak = 0;
+    let rankInfo = {
+      rank: null,
+      activityScore: 0,
+      totalRankedStudents: 0,
+      totalCohortStudents: 0,
+    };
+
+    if (isDbConnected && userIdStr) {
+      const twelveWeeksAgo = new Date();
+      twelveWeeksAgo.setDate(twelveWeeksAgo.getDate() - 84);
+
+      const [logs, progressTimestamps, computedRank] = await Promise.all([
+        ActivityLog.model.find({
+          $or: [{ userId: userIdStr }, { user_id: userIdStr }],
+        }).sort({ createdAt: -1 }).limit(100).lean(),
+        LessonProgress.model.find({
+          userId,
+          lastWatchedAt: { $gte: twelveWeeksAgo },
+        }).select('lastWatchedAt updatedAt').lean(),
+        getAutomatedStudentRank(userIdStr, req.user?.role),
+      ]);
+
+      recentLogs = logs.slice(0, 15);
+      rankInfo = computedRank;
+
+      const timestamps = [
+        ...logs.map((log) => log.createdAt),
+        ...progressTimestamps.map((p) => p.lastWatchedAt || p.updatedAt),
+      ];
+      const summary = buildActivitySummary(timestamps);
+      heatmap = summary.heatmap;
+      streak = summary.streak;
+    }
 
     let resumeCourse = null;
     const course = lastEnrollment?.courseId;
@@ -85,13 +135,17 @@ export const getOverview = async (req, res) => {
       data: {
         stats: {
           enrolledCount,
-          streak: req.user?.streak || 0,
-          rank: (req.user?.level || 1) * 10 + 2,
+          streak,
+          rank: rankInfo.rank,
+          activityScore: rankInfo.activityScore,
+          totalRankedStudents: rankInfo.totalRankedStudents,
+          totalCohortStudents: rankInfo.totalCohortStudents,
           lecturesDone,
           xp: req.user?.xp || 0,
         },
         resumeCourse,
-        recentLogs: [],
+        recentLogs,
+        heatmap,
       },
     });
   } catch (error) {
@@ -158,7 +212,7 @@ export const updateProgress = async (req, res) => {
       { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
     );
 
-    await awardLessonXpOnce(progress, req);
+    await awardLessonXpOnce(progress, req, lesson.title);
     return res.json({ success: true, data: progress });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -201,7 +255,7 @@ export const completeLesson = async (req, res) => {
       },
       { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
     );
-    await awardLessonXpOnce(progress, req);
+    await awardLessonXpOnce(progress, req, lesson.title);
     return res.json({ success: true, data: progress });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -302,6 +356,12 @@ export const completeCourse = async (req, res) => {
       { userId, courseId, status: { $ne: 'cancelled' } },
       { $set: { status: 'completed' } },
     );
+
+    await recordStudentActivity({
+      userId,
+      type: 'course_completed',
+      metadata: { courseId: String(courseId), courseName: course.title },
+    });
 
     const pdf = await PDFDocument.create();
     const page = pdf.addPage([842, 595]);

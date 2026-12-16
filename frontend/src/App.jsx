@@ -29,6 +29,7 @@ const Checkout = lazy(() => import('./pages/Checkout'));
 const AdminPayments = lazy(() => import('./pages/admin/Payments'));
 const AITutor = lazy(() => import('./pages/AITutor'));
 const PersonalizedLearning = lazy(() => import('./pages/PersonalizedLearning'));
+const DeepResearch = lazy(() => import('./pages/DeepResearch'));
 
 // Animated Page HOC
 const PageTransition = ({ children }) => (
@@ -83,6 +84,14 @@ function AnimatedRoutes() {
         />
         <Route path="/personalized-learning" element={<PageTransition><PersonalizedLearning /></PageTransition>} />
         <Route path="/dashboard/personalized" element={<PageTransition><PersonalizedLearning /></PageTransition>} />
+        <Route
+          path="/deep-research"
+          element={
+            <ProtectedRoute>
+              <PageTransition><DeepResearch /></PageTransition>
+            </ProtectedRoute>
+          }
+        />
         {/* Private Dashboards */}
         <Route 
           path="/dashboard/:role" 

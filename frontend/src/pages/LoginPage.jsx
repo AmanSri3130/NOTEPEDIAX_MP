@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Mail, Lock } from 'lucide-react';
+import { Mail, Lock, User, Crown, Briefcase } from 'lucide-react';
 
 // UI components
 import GlowButton from '../components/ui/GlowButton';
@@ -13,13 +13,14 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState('free_student');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
 
-    const res = await login(email, password);
+    const res = await login(email, password, role);
     if (res?.success && res?.data?.role) {
       navigate(`/dashboard/${res.data.role}`);
     } else if (res?.success) {
@@ -78,6 +79,37 @@ export default function LoginPage() {
                 placeholder="Enter password"
                 className="w-full rounded-xl border border-cosmic-border bg-cosmic-base/80 py-3 pl-10 pr-4 text-xs outline-none text-cosmic-text focus:border-cosmic-cyan"
               />
+            </div>
+
+            {/* Student Tier / Account Selector */}
+            <div className="space-y-2">
+              <label className="text-[10px] font-mono text-cosmic-muted uppercase tracking-wider block">
+                Student Tier / Account Type
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: 'free_student', label: 'Free Student', icon: User },
+                  { id: 'elite_student', label: 'Elite Student', icon: Crown },
+                  { id: 'teacher', label: 'Teacher', icon: Briefcase },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setRole(item.id)}
+                      className={`flex items-center justify-center gap-1.5 rounded-xl border p-2.5 text-xs transition-all cursor-pointer ${
+                        role === item.id
+                          ? 'border-cosmic-cyan bg-cosmic-cyan/5 text-cosmic-cyan font-semibold shadow-glow-cyan'
+                          : 'border-cosmic-border bg-cosmic-base hover:bg-cosmic-surface/60 text-cosmic-muted hover:text-cosmic-text'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
           </div>

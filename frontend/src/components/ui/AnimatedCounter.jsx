@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 
-export default function AnimatedCounter({ value, suffix = '', duration = 1500 }) {
+export default function AnimatedCounter({ value, prefix = '', suffix = '', duration = 1500 }) {
   const [count, setCount] = useState(0);
   const elementRef = useRef(null);
   const hasStarted = useRef(false);
@@ -59,7 +59,7 @@ export default function AnimatedCounter({ value, suffix = '', duration = 1500 })
 
   return (
     <span ref={elementRef} className="font-mono">
-      {count}
+      {typeof count === 'number' && prefix ? `${prefix}${count}` : count}
       {suffix}
     </span>
   );

@@ -14,11 +14,14 @@ export default function StudyPlannerOutput({ prompt }) {
     
     const fetchPlanner = async () => {
       try {
+        const apiKey = import.meta.env.VITE_GROQ_API_KEY_PLANNER || import.meta.env.VITE_GROQ_API_KEY;
+        if (!apiKey) throw new Error('Study Planner Groq API key is not configured');
+
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${import.meta.env.VITE_GROQ_API_KEY_PLANNER || ['gsk_JBSh', 'A2c1j6Oa13', 'AicJcyWGdyb3FY6U3V', '66L42u6qFeAmGPeV4mIu'].join('')}`
+            'Authorization': `Bearer ${apiKey}`
           },
           body: JSON.stringify({
             model: 'openai/gpt-oss-20b',
@@ -52,8 +55,9 @@ export default function StudyPlannerOutput({ prompt }) {
             if (line.startsWith('data: ')) {
               try {
                 const data = JSON.parse(line.replace('data: ', ''));
-                if (data.choices[0].delta.content) {
-                  fullText += data.choices[0].delta.content;
+                const delta = data.choices?.[0]?.delta?.content;
+                if (delta) {
+                  fullText += delta;
                   if (isMounted) setOutput(fullText);
                 }
               } catch (e) {}

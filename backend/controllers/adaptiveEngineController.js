@@ -4,6 +4,7 @@ import {
   ensureAdaptiveStudent,
   requestAdaptiveEngine,
 } from '../services/adaptiveEngineService.js';
+import { recordStudentActivity } from '../services/activityService.js';
 
 const sendError = (res, error) => {
   const statusCode = error.statusCode || 502;
@@ -112,13 +113,22 @@ export const getAdaptiveOverview = withStudent(async (_req, studentId) => {
   return {
     success: true,
     data: {
+      profile: state.data?.profile || null,
       learnerState: state.data?.learner_state || null,
       recommendations: recommendations.data?.recommendations || [],
       topicsDue: revisionDue.data?.topics_due || [],
+      revisionDue: revisionDue.data || { topics_due: [], threshold: 0.5 },
       plan: plan.success ? plan.data : null,
     },
   };
 });
+
+export const onboardAdaptiveStudent = withStudent(async (req, studentId) =>
+  requestAdaptiveEngine('/student/onboard', {
+    method: 'POST',
+    body: { ...req.body, app_user_id: studentId },
+  })
+);
 
 export const generateAdaptivePlan = withStudent(async (req, studentId) =>
   requestAdaptiveEngine(studentPath(studentId, '/optimize-plan'), {
@@ -129,10 +139,19 @@ export const generateAdaptivePlan = withStudent(async (req, studentId) =>
 
 export const submitAdaptiveEvent = withStudent(async (req, studentId) => {
   const event = { ...req.body, student_id: studentId };
-  return requestAdaptiveEngine(studentPath(studentId, '/event'), {
+  const result = await requestAdaptiveEngine(studentPath(studentId, '/event'), {
     method: 'POST',
     body: event,
   });
+  await recordStudentActivity({
+    userId: studentId,
+    type: 'adaptive_event',
+    metadata: {
+      eventType: req.body?.event_type || 'STUDY_EVENT',
+      topicId: req.body?.topic_id || 'general',
+    },
+  });
+  return result;
 });
 
 export const submitAdaptiveDiagnostic = withStudent(async (req, studentId) =>

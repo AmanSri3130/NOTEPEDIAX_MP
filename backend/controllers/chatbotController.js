@@ -1,5 +1,6 @@
 import { retrieveContext, generateRAGAnswer } from '../services/ragService.js';
 import { getChatHistoryModel } from '../models/ChatHistory.js';
+import { recordStudentActivity } from '../services/activityService.js';
 
 // @desc    Ask RAG chatbot a question
 // @route   POST /api/chatbot/ask
@@ -48,6 +49,14 @@ export const askChatbot = async (req, res) => {
         { sender: 'assistant', content: answer, contextSources: sources }
       );
       await chatHistory.save();
+    }
+
+    if (userId) {
+      await recordStudentActivity({
+        userId,
+        type: 'chatbot_asked',
+        metadata: { topic: question.trim().slice(0, 60) },
+      });
     }
 
     res.json({

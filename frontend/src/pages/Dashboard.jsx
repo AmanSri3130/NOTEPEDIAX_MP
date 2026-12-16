@@ -12,6 +12,7 @@ import AnimatedCounter from '../components/ui/AnimatedCounter';
 import ThemeToggle from '../components/ui/ThemeToggle';
 import AdaptiveStudyPanel from '../components/dashboard/AdaptiveStudyPanel';
 import EliteEmailAgentPanel from '../components/dashboard/EliteEmailAgentPanel';
+import DeepResearchAgentPanel from '../components/dashboard/DeepResearchAgentPanel';
 import api from '../utils/api';
 
 export default function Dashboard() {
@@ -137,9 +138,27 @@ export default function Dashboard() {
           icon: Video,
           color: 'text-brand-orange bg-brand-orange/10 border-brand-orange/20'
         };
+      case 'chatbot_asked':
+        return {
+          detail: `AI Companion Query: "${log.metadata?.topic || 'Study Question'}"`,
+          icon: Sparkles,
+          color: 'text-brand-primary bg-brand-primary/10 border-brand-primary/20'
+        };
+      case 'adaptive_event':
+        return {
+          detail: `Adaptive Study Event (${log.metadata?.topicId || 'Topic'})`,
+          icon: Target,
+          color: 'text-brand-green bg-brand-green/10 border-brand-green/20'
+        };
+      case 'deep_research':
+        return {
+          detail: `Deep Research Dossier: "${log.metadata?.topic || 'Domain Study'}"`,
+          icon: Sparkles,
+          color: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20'
+        };
       default:
         return {
-          detail: 'Simulated activity record finalized',
+          detail: 'Study activity recorded',
           icon: UserCheck,
           color: 'text-brand-muted bg-brand-base border-brand-border'
         };
@@ -162,10 +181,27 @@ export default function Dashboard() {
     !dashboardData.stats?.streak &&
     !dashboardData.recentLogs?.length
   );
+  const rankValue = dashboardData?.stats?.rank;
+  const totalRanked = dashboardData?.stats?.totalRankedStudents || 0;
+  const tierLabel = user?.role === 'elite_student'
+    ? 'ELITE TIER STUDENT'
+    : user?.role === 'free_student'
+      ? 'FREE TIER STUDENT'
+      : user?.role === 'teacher'
+        ? 'TEACHER PORTAL'
+        : (user?.role?.toUpperCase() || 'STUDENT');
+
   const stats = [
     { label: 'Total XP Earned', value: dashboardData?.stats?.xp ?? 0, icon: Trophy, color: 'text-brand-yellow bg-brand-yellow/10 border-brand-yellow/20' },
-    { label: 'Study Streak', value: dashboardData?.stats?.streak ?? 0, icon: Flame, color: 'text-brand-orange bg-brand-orange/10 border-brand-orange/20' },
-    { label: 'Platform Rank', value: dashboardData?.stats?.rank ?? '—', icon: Target, color: 'text-brand-primary bg-brand-primary-light dark:bg-brand-primary/10 border-brand-primary/20' },
+    { label: 'Study Streak', value: dashboardData?.stats?.streak ?? 0, suffix: 'd', icon: Flame, color: 'text-brand-orange bg-brand-orange/10 border-brand-orange/20' },
+    {
+      label: 'Platform Rank',
+      value: rankValue ?? '—',
+      prefix: rankValue ? '#' : '',
+      subtext: rankValue && totalRanked ? `of ${totalRanked} active` : 'Start studying to rank',
+      icon: Target,
+      color: 'text-brand-primary bg-brand-primary-light dark:bg-brand-primary/10 border-brand-primary/20'
+    },
     { label: 'Lectures Done', value: dashboardData?.stats?.lecturesDone ?? 0, icon: BookOpen, color: 'text-brand-green bg-brand-green/10 border-brand-green/20' }
   ];
 
@@ -188,7 +224,7 @@ export default function Dashboard() {
         <div className="relative z-10">
           <span className="text-[10px] font-mono text-brand-primary font-bold tracking-wider uppercase bg-brand-primary-light dark:bg-brand-primary/10 px-2.5 py-1 rounded flex items-center gap-1 w-fit">
             <LayoutDashboard className="h-3 w-3" />
-            STUDENT COMMAND STATION &bull; ROLE: {user?.role?.toUpperCase()}
+            STUDENT COMMAND STATION &bull; {tierLabel}
           </span>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-brand-text mt-3">
             {isNewUser ? `Welcome, ${name.split(' ')[0]}! 🎉` : `Welcome back, ${name.split(' ')[0]}! 👋`}
@@ -215,8 +251,11 @@ export default function Dashboard() {
               <div>
                 <span className="text-[10px] font-mono text-brand-dim uppercase tracking-wider block font-bold">{stat.label}</span>
                 <span className="font-sora text-xl sm:text-2xl font-extrabold text-brand-text mt-1 block">
-                  <AnimatedCounter value={stat.value.toString()} />
+                  <AnimatedCounter value={stat.value.toString()} prefix={stat.prefix || ''} suffix={stat.suffix || ''} />
                 </span>
+                {stat.subtext && (
+                  <span className="text-[10px] font-mono text-brand-dim mt-0.5 block">{stat.subtext}</span>
+                )}
               </div>
               <div className={`h-10 w-10 rounded-xl flex items-center justify-center border shrink-0 ${stat.color}`}>
                 <Icon className="h-5 w-5" />
@@ -252,6 +291,10 @@ export default function Dashboard() {
             ))}
           </div>
         </div>
+      )}
+
+      {(user?.role === 'elite_student' || user?.role === 'teacher') && (
+        <DeepResearchAgentPanel />
       )}
 
       {user?.role === 'elite_student' && (

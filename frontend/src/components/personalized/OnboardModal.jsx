@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Sparkles, Target, Clock, BookOpen, Globe, Award, CheckCircle } from 'lucide-react';
-import { engineApi } from '../../services/api';
+import { engineApi } from '../../services/adaptiveEngineService';
 import toast from 'react-hot-toast';
 
 export default function OnboardModal({ isOpen, onClose, onOnboardSuccess, currentProfile = null }) {

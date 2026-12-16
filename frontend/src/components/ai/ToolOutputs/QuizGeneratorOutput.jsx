@@ -14,11 +14,14 @@ export default function QuizGeneratorOutput({ prompt }) {
     
     const fetchQuiz = async () => {
       try {
+        const apiKey = import.meta.env.VITE_GROQ_API_KEY_QUIZ || import.meta.env.VITE_GROQ_API_KEY;
+        if (!apiKey) throw new Error('Quiz Groq API key is not configured');
+
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${import.meta.env.VITE_GROQ_API_KEY_QUIZ || ['gsk_StzJ', 'SIzYYejWCTq', 'idZKiWGdyb3FY', 'IQGBosV6CUFhMThqJuUGuctS'].join('')}`
+            'Authorization': `Bearer ${apiKey}`
           },
           body: JSON.stringify({
             model: 'openai/gpt-oss-20b',
@@ -52,8 +55,9 @@ export default function QuizGeneratorOutput({ prompt }) {
             if (line.startsWith('data: ')) {
               try {
                 const data = JSON.parse(line.replace('data: ', ''));
-                if (data.choices[0].delta.content) {
-                  fullText += data.choices[0].delta.content;
+                const delta = data.choices?.[0]?.delta?.content;
+                if (delta) {
+                  fullText += delta;
                   if (isMounted) setOutput(fullText);
                 }
               } catch (e) {}

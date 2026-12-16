@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Brain, CheckCircle, Award, Sparkles, BarChart2, ShieldAlert } from 'lucide-react';
-import { engineApi } from '../../services/api';
+import { X, Brain, Sparkles } from 'lucide-react';
+import { engineApi } from '../../services/adaptiveEngineService';
 import toast from 'react-hot-toast';
 
 export default function DiagnosticModal({ isOpen, onClose, studentId, onDiagnosticComplete }) {
