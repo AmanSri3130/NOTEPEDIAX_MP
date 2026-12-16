@@ -12,6 +12,7 @@ import AnimatedCounter from '../components/ui/AnimatedCounter';
 import ThemeToggle from '../components/ui/ThemeToggle';
 import AdaptiveStudyPanel from '../components/dashboard/AdaptiveStudyPanel';
 import EliteEmailAgentPanel from '../components/dashboard/EliteEmailAgentPanel';
+import DeepResearchAgentPanel from '../components/dashboard/DeepResearchAgentPanel';
 import api from '../utils/api';
 
 export default function Dashboard() {
@@ -149,6 +150,12 @@ export default function Dashboard() {
           icon: Target,
           color: 'text-brand-green bg-brand-green/10 border-brand-green/20'
         };
+      case 'deep_research':
+        return {
+          detail: `Deep Research Dossier: "${log.metadata?.topic || 'Domain Study'}"`,
+          icon: Sparkles,
+          color: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20'
+        };
       default:
         return {
           detail: 'Study activity recorded',
@@ -180,7 +187,9 @@ export default function Dashboard() {
     ? 'ELITE TIER STUDENT'
     : user?.role === 'free_student'
       ? 'FREE TIER STUDENT'
-      : (user?.role?.toUpperCase() || 'STUDENT');
+      : user?.role === 'teacher'
+        ? 'TEACHER PORTAL'
+        : (user?.role?.toUpperCase() || 'STUDENT');
 
   const stats = [
     { label: 'Total XP Earned', value: dashboardData?.stats?.xp ?? 0, icon: Trophy, color: 'text-brand-yellow bg-brand-yellow/10 border-brand-yellow/20' },
@@ -282,6 +291,10 @@ export default function Dashboard() {
             ))}
           </div>
         </div>
+      )}
+
+      {(user?.role === 'elite_student' || user?.role === 'teacher') && (
+        <DeepResearchAgentPanel />
       )}
 
       {user?.role === 'elite_student' && (

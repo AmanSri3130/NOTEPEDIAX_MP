@@ -25,6 +25,7 @@ import chatbotRoutes from './routes/chatbotRoutes.js';
 import adaptiveEngineRoutes from './routes/adaptiveEngineRoutes.js';
 import leaderboardRoutes from './routes/leaderboardRoutes.js';
 import emailAgentRoutes from './routes/emailAgentRoutes.js';
+import deepResearchRoutes from './routes/deepResearchRoutes.js';
 
 
 // Configure DNS fallback for SRV record resolution
@@ -130,6 +131,7 @@ app.use('/api/chatbot', chatbotRoutes);
 app.use('/api/adaptive-engine', adaptiveEngineRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/email-agent', emailAgentRoutes);
+app.use('/api/deep-research', deepResearchRoutes);
 
 
 // 404 Route handler
