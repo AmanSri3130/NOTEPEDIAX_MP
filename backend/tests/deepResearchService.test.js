@@ -75,7 +75,11 @@ test('runs all 3 stages of the domain deep research multi-agent pipeline', async
   };
 
   try {
-    await withEnv({ GROQ_API_KEY: 'test-groq-key', TAVILY_API_KEY: null }, async () => {
+    await withEnv({
+      DEEP_RESEARCH_GROQ_API_KEY: 'test-deep-research-key',
+      GROQ_API_KEY: 'other-key',
+      TAVILY_API_KEY: null,
+    }, async () => {
       const result = await runDomainDeepResearch({
         topic: 'Electrostatics & Gauss Law',
         domain: 'JEE Advanced Physics',
@@ -99,7 +103,7 @@ test('runs all 3 stages of the domain deep research multi-agent pipeline', async
 });
 
 test('deep research rejects execution when GROQ_API_KEY is unconfigured', async () => {
-  await withEnv({ GROQ_API_KEY: null }, async () => {
+  await withEnv({ DEEP_RESEARCH_GROQ_API_KEY: null, GROQ_API_KEY: null }, async () => {
     await assert.rejects(
       () => runDomainDeepResearch({
         topic: 'Thermodynamics',

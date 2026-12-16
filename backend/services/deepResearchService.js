@@ -7,10 +7,10 @@ const TAVILY_SEARCH_URL = 'https://api.tavily.com/search';
 const getModel = () => process.env.DEEP_RESEARCH_MODEL?.trim() || 'openai/gpt-oss-20b';
 
 const getGroqKey = () => {
-  const key = process.env.GROQ_API_KEY?.trim();
+  const key = process.env.DEEP_RESEARCH_GROQ_API_KEY?.trim() || process.env.GROQ_API_KEY?.trim();
   if (!key) {
     throw Object.assign(
-      new Error('Deep Research Agent is not configured. Set GROQ_API_KEY on the backend.'),
+      new Error('Deep Research Agent is not configured. Set DEEP_RESEARCH_GROQ_API_KEY or GROQ_API_KEY on the backend.'),
       { statusCode: 503 }
     );
   }
