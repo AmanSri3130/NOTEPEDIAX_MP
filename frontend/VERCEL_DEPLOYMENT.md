@@ -16,7 +16,7 @@ Set these in the shared Vercel project environment variables (do **not** set `AD
 - `JWT_SECRET`, `JWT_REFRESH_SECRET`
 - `ADAPTIVE_ENGINE_API_KEY` (must match `ENGINE_API_KEY`)
 - `ENGINE_API_KEY` (shared internal key checked by `notepediax_engine`)
-- `GROQ_API_KEY`, `CHATBOT_GROQ_API_KEY`, `DEEP_RESEARCH_GROQ_API_KEY`, `DEEP_RESEARCH_MODEL`, `TAVILY_API_KEY`
+- `GROQ_API_KEY`, `CHATBOT_GROQ_API_KEY`, `VOICE_EXPLAINER_GROQ_API_KEY`, `DEEP_RESEARCH_GROQ_API_KEY`, `DEEP_RESEARCH_MODEL`, `TAVILY_API_KEY`
 - `PAYMENT_UPI_VPA`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`
 
 ### Optional Frontend Build Variables (`VITE_`)
