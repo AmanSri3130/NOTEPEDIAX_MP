@@ -1,12 +1,12 @@
-import dotenv from 'dotenv';
 import dns from 'node:dns';
 import mongoose from 'mongoose';
+import connectDB, { loadBackendEnv } from '../config/db.js';
 import Course from '../models/Course.js';
 import Chapter from '../models/Chapter.js';
 import Lesson from '../models/Lesson.js';
 import ENote from '../models/ENote.js';
 
-dotenv.config();
+loadBackendEnv();
 dns.setServers(['8.8.8.8', '1.1.1.1']);
 
 const courseDefinitions = [
@@ -134,7 +134,7 @@ const addIfMissing = async (model, demoKey, document) => {
 };
 
 const seedDemoCatalog = async () => {
-  await mongoose.connect(process.env.MONGO_URI);
+  await connectDB();
 
   const inserted = { courses: 0, chapters: 0, lessons: 0, notes: 0 };
   for (const definition of courseDefinitions) {

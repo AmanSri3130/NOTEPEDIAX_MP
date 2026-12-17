@@ -9,7 +9,7 @@ import http from 'http';
 import { Server } from 'socket.io';
 import path from 'path';
 
-import connectDB from './config/db.js';
+import connectDB, { loadBackendEnv } from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import courseRoutes from './routes/courseRoutes.js';
 import enrollmentRoutes from './routes/enrollmentRoutes.js';
@@ -28,19 +28,23 @@ import emailAgentRoutes from './routes/emailAgentRoutes.js';
 import deepResearchRoutes from './routes/deepResearchRoutes.js';
 
 
-// Configure DNS fallback for SRV record resolution
-try {
-  dns.setServers(['8.8.8.8', '1.1.1.1']);
-} catch (err) {
-  console.warn('DNS setServers failed:', err.message);
+// Configure DNS fallback for local SRV record resolution without overriding Vercel's internal DNS
+if (!process.env.VERCEL) {
+  try {
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
+  } catch (err) {
+    console.warn('DNS setServers failed:', err.message);
+  }
 }
 
-// Load env variables
-dotenv.config();
+// Load env variables from backend/.env even when started from the repository root
+loadBackendEnv();
 
 // Connect eagerly in standalone server mode; on Vercel functions, per-request middleware awaits connectDB().
 if (!process.env.VERCEL) {
-  connectDB();
+  connectDB().catch(() => {
+    // Error is already logged by connectDB; per-request /api middleware will retry and return 503 if unavailable.
+  });
 }
 
 const app = express();
@@ -163,7 +167,7 @@ app.use((req, res, next) => {
 
 // Global Error Handler Middleware
 app.use((err, req, res, next) => {
-  const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+  const statusCode = err.statusCode || (res.statusCode === 200 ? 500 : res.statusCode);
   res.status(statusCode).json({
     success: false,
     message: err.message,

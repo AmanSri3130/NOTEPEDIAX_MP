@@ -9,6 +9,7 @@ this `Settings` object.
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Base directory for the engine
@@ -20,7 +21,10 @@ class Settings(BaseSettings):
     """Typed, validated application settings sourced from environment / .env."""
 
     # ── MongoDB ───────────────────────────────────────────────────────────
-    mongodb_uri: str = ""
+    mongodb_uri: str = Field(
+        default="",
+        validation_alias=AliasChoices("MONGODB_URI", "MONGO_URI", "MONGO_URL"),
+    )
     mongodb_database: str = "notepediax"
 
     # ── Internal API authentication ──────────────────────────────────────
