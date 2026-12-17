@@ -155,7 +155,10 @@ export const retrieveContext = async (query, topK = 4, options = {}) => {
  * Generates an answer using Groq API with RAG context injection & educational guardrails
  */
 export const generateRAGAnswer = async (query, contextDocs, previousMessages = []) => {
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey =
+    process.env.CHATBOT_GROQ_API_KEY?.trim() ||
+    process.env.MENTOR_GROQ_API_KEY?.trim() ||
+    process.env.GROQ_API_KEY?.trim();
 
   // Build structured context string
   const contextString = contextDocs
@@ -181,10 +184,19 @@ STUDENT QUESTION:
 
 Provide a clear, detailed, and helpful educational response:`;
 
+  const historyMessages = (Array.isArray(previousMessages) ? previousMessages : [])
+    .filter((msg) => msg && typeof msg.content === 'string' && msg.content.trim())
+    .slice(-6)
+    .map((msg) => ({
+      role: msg.sender === 'assistant' || msg.role === 'assistant' ? 'assistant' : 'user',
+      content: msg.content.trim(),
+    }));
+
   if (apiKey && apiKey !== 'YOUR_GROQ_API_KEY_HERE') {
     try {
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
+        signal: AbortSignal.timeout(30000),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${apiKey}`
@@ -193,6 +205,7 @@ Provide a clear, detailed, and helpful educational response:`;
           model: 'openai/gpt-oss-20b',
           messages: [
             { role: 'system', content: systemInstruction },
+            ...historyMessages,
             { role: 'user', content: prompt }
           ]
         })

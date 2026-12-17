@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Sparkles, 
@@ -41,8 +42,10 @@ import toast from 'react-hot-toast';
 // UI components
 import GlassCard from '../components/ui/GlassCard';
 import GlowButton from '../components/ui/GlowButton';
+import SpeechMicButton from '../components/ui/SpeechMicButton';
 import TypewriterText from '../components/ui/TypewriterText';
 import { useAuth } from '../context/AuthContext';
+import useSpeechRecognition from '../hooks/useSpeechRecognition';
 
 // Grounded Citations & Tool Outputs
 
@@ -68,8 +71,19 @@ export default function AITools() {
   const [loadingPercent, setLoadingPercent] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [attachedImageName, setAttachedImageName] = useState(null);
+  const [searchParams] = useSearchParams();
+
+  const {
+    isListening: isRecordingVoice,
+    isSupported: isSpeechSupported,
+    toggleListening: toggleSpeechListening,
+    stopListening: stopSpeechListening,
+  } = useSpeechRecognition({
+    lang: selectedTool?.id === 'translate' ? 'en-IN' : 'en-US',
+    onTextChange: (combinedText) => setPromptInput(combinedText),
+    onError: (message) => toast.error(message),
+  });
 
   const categories = [
     'All',
@@ -201,7 +215,20 @@ export default function AITools() {
     return matchesCategory && matchesSearch;
   });
 
+  useEffect(() => {
+    const toolParam = searchParams.get('tool');
+    if (!toolParam) return;
+    const matched = tools.find((tool) => tool.id === toolParam);
+    if (matched) {
+      setSelectedTool(matched);
+      setHasOutput(false);
+      setPromptInput(matched.samplePrompt || '');
+      setLoadingPercent(0);
+    }
+  }, [searchParams]);
+
   const handleOpenTool = (tool) => {
+    stopSpeechListening();
     setSelectedTool(tool);
     setHasOutput(false);
     setPromptInput(tool.samplePrompt || '');
@@ -209,20 +236,15 @@ export default function AITools() {
     setAttachedImageName(null);
   };
 
+  const handleCloseTool = () => {
+    stopSpeechListening();
+    setSelectedTool(null);
+  };
+
   const handleVoiceToggle = () => {
-    if (isRecordingVoice) {
-      setIsRecordingVoice(false);
-      toast.success('Voice input transcribed via Whisper STT');
-    } else {
-      setIsRecordingVoice(true);
-      toast('Listening to speech input...', { icon: '🎙️' });
-      setTimeout(() => {
-        setIsRecordingVoice(false);
-        if (selectedTool?.samplePrompt) {
-          setPromptInput(selectedTool.samplePrompt);
-        }
-        toast.success('Voice input captured!');
-      }, 3000);
+    const started = toggleSpeechListening(promptInput);
+    if (started) {
+      toast('Listening... speak your prompt clearly.', { icon: '🎙️' });
     }
   };
 
@@ -237,6 +259,7 @@ export default function AITools() {
   const handleGenerate = (e) => {
     e.preventDefault();
     if (!promptInput.trim()) return;
+    stopSpeechListening();
 
     if (!isElite && queriesLeft <= 0) {
       toast.error('Daily AI credits reached! Upgrade for unlimited access.');
@@ -453,7 +476,7 @@ export default function AITools() {
                       {selectedTool.badge}
                     </span>
                     <button 
-                      onClick={() => setSelectedTool(null)}
+                      onClick={handleCloseTool}
                       className="text-brand-muted hover:text-brand-text transition-colors p-1.5 rounded-lg hover:bg-brand-base"
                     >
                       <X className="h-5 w-5" />
@@ -489,23 +512,18 @@ export default function AITools() {
                         rows={6}
                         value={promptInput}
                         onChange={(e) => setPromptInput(e.target.value)}
-                        className="w-full rounded-2xl bg-brand-base border border-brand-border p-3.5 text-xs outline-none text-brand-text focus:border-brand-primary placeholder:text-brand-dim resize-none"
+                        className="w-full rounded-2xl bg-brand-base border border-brand-border p-3.5 pr-16 text-xs outline-none text-brand-text focus:border-brand-primary placeholder:text-brand-dim resize-none"
                       />
 
                       {/* Mic & OCR Buttons */}
                       <div className="absolute right-2.5 bottom-3 flex items-center gap-1.5">
-                        <button
-                          type="button"
+                        <SpeechMicButton
+                          isListening={isRecordingVoice}
+                          isSupported={isSpeechSupported}
                           onClick={handleVoiceToggle}
-                          className={`p-1.5 rounded-lg border transition-colors ${
-                            isRecordingVoice 
-                              ? 'bg-rose-500 text-white border-rose-600 animate-pulse' 
-                              : 'bg-brand-card border-brand-border text-brand-muted hover:text-brand-text'
-                          }`}
-                          title="Voice Input (Whisper STT)"
-                        >
-                          <Mic className="h-3.5 w-3.5" />
-                        </button>
+                          titleStart="Start Voice Dictation (Speech-to-Text)"
+                          titleStop="Stop Voice Dictation"
+                        />
 
                         <label 
                           className="p-1.5 rounded-lg border bg-brand-card border-brand-border text-brand-muted hover:text-brand-text cursor-pointer transition-colors"

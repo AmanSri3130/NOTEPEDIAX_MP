@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, LoaderCircle, Mail, Save, Send, Sparkles, Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import api from '../../utils/api';
+import SpeechMicButton from '../ui/SpeechMicButton';
+import useSpeechRecognition from '../../hooks/useSpeechRecognition';
 
 export default function EliteEmailAgentPanel() {
   const [prompt, setPrompt] = useState('');
@@ -8,6 +11,16 @@ export default function EliteEmailAgentPanel() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  const {
+    isListening: isListeningSpeech,
+    isSupported: isSpeechSupported,
+    toggleListening: toggleSpeechListening,
+    stopListening: stopSpeechListening,
+  } = useSpeechRecognition({
+    onTextChange: (combinedText) => setPrompt(combinedText),
+    onError: (message) => toast.error(message),
+  });
   const missingInfo = (draft?.missingInfo || []).filter(
     (item) => item !== 'recipient email address' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft?.to || '')
   );
@@ -33,6 +46,7 @@ export default function EliteEmailAgentPanel() {
 
   const generateDraft = async (event) => {
     event.preventDefault();
+    stopSpeechListening();
     setBusy('generate');
     setError('');
     setNotice('');
@@ -128,16 +142,28 @@ export default function EliteEmailAgentPanel() {
           <label htmlFor="email-agent-prompt" className="block text-xs font-bold text-brand-text">
             What should the email say?
           </label>
-          <textarea
-            id="email-agent-prompt"
-            value={prompt}
-            onChange={(event) => setPrompt(event.target.value)}
-            maxLength={4000}
-            required
-            rows={4}
-            placeholder="For example: Write a polite email to teacher@example.com asking for clarification about the physics assignment."
-            className="w-full resize-y rounded-2xl border border-brand-border bg-brand-base p-3 text-sm text-brand-text outline-none transition focus:border-brand-primary"
-          />
+          <div className="relative">
+            <textarea
+              id="email-agent-prompt"
+              value={prompt}
+              onChange={(event) => setPrompt(event.target.value)}
+              maxLength={4000}
+              required
+              rows={4}
+              placeholder="For example: Write a polite email to teacher@example.com asking for clarification about the physics assignment."
+              className="w-full resize-y rounded-2xl border border-brand-border bg-brand-base p-3 pr-12 text-sm text-brand-text outline-none transition focus:border-brand-primary"
+            />
+            <div className="absolute right-2.5 bottom-3">
+              <SpeechMicButton
+                isListening={isListeningSpeech}
+                isSupported={isSpeechSupported}
+                onClick={() => toggleSpeechListening(prompt)}
+                disabled={busy !== ''}
+                titleStart="Dictate email instructions"
+                titleStop="Stop dictation"
+              />
+            </div>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-[11px] text-brand-dim">{prompt.length}/4000</span>
             <button

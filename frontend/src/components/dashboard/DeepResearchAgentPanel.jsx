@@ -20,6 +20,8 @@ import remarkGfm from 'remark-gfm';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
+import SpeechMicButton from '../ui/SpeechMicButton';
+import useSpeechRecognition from '../../hooks/useSpeechRecognition';
 
 const DOMAIN_PRESETS = {
   elite_student: [
@@ -60,6 +62,16 @@ export default function DeepResearchAgentPanel() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
 
+  const {
+    isListening: isListeningSpeech,
+    isSupported: isSpeechSupported,
+    toggleListening: toggleSpeechListening,
+    stopListening: stopSpeechListening,
+  } = useSpeechRecognition({
+    onTextChange: (combinedText) => setTopic(combinedText),
+    onError: (message) => toast.error(message),
+  });
+
   useEffect(() => {
     if (!isAuthorized) return undefined;
     let active = true;
@@ -96,6 +108,7 @@ export default function DeepResearchAgentPanel() {
   const handleRunResearch = async (event) => {
     event.preventDefault();
     if (!topic.trim() || !domain.trim() || running) return;
+    stopSpeechListening();
 
     setRunning(true);
     setActiveStage(1);
@@ -206,20 +219,32 @@ export default function DeepResearchAgentPanel() {
             <label className="block text-[10px] font-mono uppercase tracking-wider text-brand-dim font-bold mb-1.5">
               Research Topic
             </label>
-            <input
-              type="text"
-              required
-              minLength={3}
-              maxLength={300}
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              placeholder={
-                user?.role === 'teacher'
-                  ? 'e.g. Common student misconceptions in Electromagnetic Induction & Faraday Laws'
-                  : 'e.g. Rotational Dynamics, Moment of Inertia & Rolling Motion edge cases'
-              }
-              className="w-full rounded-xl border border-brand-border bg-brand-base px-3.5 py-2.5 text-xs text-brand-text outline-none focus:border-indigo-500"
-            />
+            <div className="relative">
+              <input
+                type="text"
+                required
+                minLength={3}
+                maxLength={300}
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder={
+                  user?.role === 'teacher'
+                    ? 'e.g. Common student misconceptions in Electromagnetic Induction & Faraday Laws'
+                    : 'e.g. Rotational Dynamics, Moment of Inertia & Rolling Motion edge cases'
+                }
+                className="w-full rounded-xl border border-brand-border bg-brand-base pl-3.5 pr-11 py-2.5 text-xs text-brand-text outline-none focus:border-indigo-500"
+              />
+              <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                <SpeechMicButton
+                  isListening={isListeningSpeech}
+                  isSupported={isSpeechSupported}
+                  onClick={() => toggleSpeechListening(topic)}
+                  disabled={running}
+                  titleStart="Dictate research topic"
+                  titleStop="Stop dictation"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="md:col-span-4">

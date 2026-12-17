@@ -48,6 +48,7 @@ from app.schemas import (
     ScoredRecommendation,
     StudentProfileCreate,
     StudentProfileResponse,
+    TranslateRequest,
     UniversalLearningEvent,
 )
 from app.services.candidate_generator import generate_candidates
@@ -62,6 +63,7 @@ from app.services.retention_engine import (
     get_topics_due_for_revision,
     refresh_all_retention_scores,
 )
+from app.services.translator import FLORES_LANGUAGES, translate_notes_text
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -614,6 +616,62 @@ async def submit_plan_feedback(
         success=True,
         message="Feedback processed. Daily plan adapted dynamically.",
         data=updated_plan.model_dump(mode="json"),
+    )
+
+
+# =============================================================================
+# IndicTransToolkit Translation Endpoint
+# =============================================================================
+
+@app.get(
+    "/translate/languages",
+    response_model=APIResponse,
+    tags=["translator"],
+    summary="List supported IndicTrans2 FLORES-200 languages",
+)
+async def list_translation_languages():
+    """Return supported FLORES-200 language codes and metadata."""
+    return APIResponse(
+        success=True,
+        message="Supported IndicTrans2 FLORES-200 languages.",
+        data={
+            "languages": [
+                {"code": code, **meta}
+                for code, meta in FLORES_LANGUAGES.items()
+            ]
+        },
+    )
+
+
+@app.post(
+    "/translate",
+    response_model=APIResponse,
+    tags=["translator"],
+    summary="Translate academic study notes with IndicTransToolkit / IndicTrans2",
+)
+async def translate_notes(payload: TranslateRequest):
+    """
+    Translates educational notes into Indian regional languages using
+    IndicTransToolkit (or HF/Groq IndicTrans2-compatible fallback).
+    """
+    try:
+        result = await translate_notes_text(
+            text=payload.text,
+            src_lang=payload.src_lang,
+            tgt_lang=payload.tgt_lang,
+        )
+    except ValueError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err)) from err
+    except RuntimeError as err:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(err)) from err
+    except Exception as err:
+        logger.exception("Translation failed")
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Translation failed: {err}") from err
+
+    return APIResponse(
+        success=True,
+        message="Study notes translated cleanly.",
+        data=result,
     )
 
 

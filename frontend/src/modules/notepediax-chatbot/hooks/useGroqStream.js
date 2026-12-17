@@ -69,14 +69,12 @@ export function useGroqStream({
           onAssistantMessageComplete?.(fullText, tempAssistantId);
         },
         onError: (err) => {
+          const message = `⚠️ **Error:** ${err.message || 'Could not connect to the AI service. Please try again.'}`;
+          setError(err.message || 'An error occurred while streaming response.');
+          onAssistantMessageComplete?.(message, tempAssistantId);
           activeAssistantIdRef.current = null;
           setIsStreaming(false);
           abortControllerRef.current = null;
-          setError(err.message || 'An error occurred while streaming response.');
-          onAssistantMessageChunk?.(
-            `⚠️ **Error:** ${err.message || 'Could not connect to the AI service. Please try again.'}`,
-            tempAssistantId
-          );
         },
       });
     },

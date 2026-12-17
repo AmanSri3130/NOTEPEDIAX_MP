@@ -43,6 +43,17 @@ class Settings(BaseSettings):
     retention_threshold: float = 0.5       # topics below this need revision
     feature_window_days: int = 7           # rolling window for feature stats
 
+    # ── IndicTransToolkit & Translation settings ─────────────────────────
+    hf_token: str = Field(
+        default="",
+        validation_alias=AliasChoices("HF_TOKEN", "HUGGINGFACE_API_TOKEN", "HUGGINGFACE_API_KEY"),
+    )
+    groq_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("TRANSLATOR_GROQ_API_KEY", "CHATBOT_GROQ_API_KEY", "GROQ_API_KEY"),
+    )
+    indictrans_model: str = "ai4bharat/indictrans2-en-indic-dist-200M"
+
     model_config = SettingsConfigDict(
         env_file=ENV_PATH,
         env_file_encoding="utf-8",

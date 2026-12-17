@@ -391,6 +391,13 @@ class OptimizePlanRequest(BaseModel):
     )
 
 
+class TranslateRequest(BaseModel):
+    """Request payload for IndicTransToolkit academic note translation."""
+    text: str = Field(..., min_length=1, max_length=12000, description="Source study note text.")
+    src_lang: str = Field(default="eng_Latn", description="FLORES-200 source language code or alias.")
+    tgt_lang: str = Field(default="auto", description="FLORES-200 target language code, alias, or 'auto'.")
+
+
 # =============================================================================
 # Generic API Response Wrapper
 # =============================================================================

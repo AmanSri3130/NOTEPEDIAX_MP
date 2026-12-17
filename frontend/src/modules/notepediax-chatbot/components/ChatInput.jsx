@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Send, Square, Mic, MicOff, Sparkles, Zap } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useSpeechToText } from '../hooks/useSpeechToText';
 import { VoiceWaveform } from './VoiceWaveform';
 
@@ -13,16 +14,15 @@ export const ChatInput = ({ onSendMessage, isStreaming, onStopStreaming }) => {
 
   const {
     isListening,
-    transcript,
     isSupported,
     startListening,
     stopListening,
-    setTranscript,
-  } = useSpeechToText();
+  } = useSpeechToText({
+    onTextChange: (combinedText) => setText(combinedText),
+    onError: (message) => toast.error(message),
+  });
 
-  const displayText = transcript
-    ? `${text}${text ? ' ' : ''}${transcript}`
-    : text;
+  const displayText = text;
 
   useEffect(() => {
     if (textareaRef.current) {
@@ -34,9 +34,9 @@ export const ChatInput = ({ onSendMessage, isStreaming, onStopStreaming }) => {
   const handleSubmit = (e) => {
     e?.preventDefault();
     if (!displayText.trim() || isStreaming) return;
+    stopListening();
     onSendMessage(displayText);
     setText('');
-    setTranscript('');
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
@@ -80,7 +80,6 @@ export const ChatInput = ({ onSendMessage, isStreaming, onStopStreaming }) => {
             type="button"
             onClick={() => {
               setText('Summarize my overall learning progress and recommend 3 focused study steps.');
-              setTranscript('');
               setQuickMenuOpen(false);
             }}
             className="p-2 rounded-lg bg-slate-900/60 hover:bg-slate-700 text-left text-slate-200"
@@ -91,7 +90,6 @@ export const ChatInput = ({ onSendMessage, isStreaming, onStopStreaming }) => {
             type="button"
             onClick={() => {
               setText('Create a 5-question practice quiz based on my weak topics with answer explanations.');
-              setTranscript('');
               setQuickMenuOpen(false);
             }}
             className="p-2 rounded-lg bg-slate-900/60 hover:bg-slate-700 text-left text-slate-200"
@@ -102,7 +100,6 @@ export const ChatInput = ({ onSendMessage, isStreaming, onStopStreaming }) => {
             type="button"
             onClick={() => {
               setText('Explain the core concepts behind my highest priority revision due topic.');
-              setTranscript('');
               setQuickMenuOpen(false);
             }}
             className="p-2 rounded-lg bg-slate-900/60 hover:bg-slate-700 text-left text-slate-200"
@@ -113,7 +110,6 @@ export const ChatInput = ({ onSendMessage, isStreaming, onStopStreaming }) => {
             type="button"
             onClick={() => {
               setText('Provide step-by-step calculus integration rules with clear examples.');
-              setTranscript('');
               setQuickMenuOpen(false);
             }}
             className="p-2 rounded-lg bg-slate-900/60 hover:bg-slate-700 text-left text-slate-200"
@@ -131,29 +127,33 @@ export const ChatInput = ({ onSendMessage, isStreaming, onStopStreaming }) => {
             rows={1}
             value={displayText}
             onChange={(e) => {
-            setText(e.target.value);
-            setTranscript('');
+              setText(e.target.value);
             }}
             onKeyDown={handleKeyDown}
             placeholder="Ask your AI companion anything... (Shift+Enter for newline)"
-            className="w-full bg-transparent text-sm resize-none outline-none font-sans px-2 py-1 max-h-28 overflow-y-auto npx-scrollbar npx-text-primary placeholder:text-slate-400"
+            className="w-full bg-transparent text-sm resize-none outline-none font-sans px-2 py-1 pr-10 max-h-28 overflow-y-auto npx-scrollbar npx-text-primary placeholder:text-slate-400"
           />
 
           {/* Voice Input Button */}
-          {isSupported && (
-            <button
-              type="button"
-              onClick={isListening ? stopListening : startListening}
-              className={`absolute right-3 bottom-2.5 p-1.5 rounded-lg transition-all ${
-                isListening
-                  ? 'bg-rose-500/20 text-rose-500 border border-rose-500/40 animate-pulse'
-                  : 'npx-text-muted hover:text-cyan-500 hover:bg-slate-500/10'
-              }`}
-              title={isListening ? 'Stop Voice Recording' : 'Speak Prompt (Voice Input)'}
-            >
-              {isListening ? <MicOff size={16} /> : <Mic size={16} />}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => (isListening ? stopListening() : startListening(text))}
+            aria-label={isListening ? 'Stop Voice Recording' : 'Speak Prompt (Voice Input)'}
+            className={`absolute right-3 bottom-2.5 p-1.5 rounded-lg transition-all ${
+              isListening
+                ? 'bg-rose-500/20 text-rose-500 border border-rose-500/40 animate-pulse'
+                : 'npx-text-muted hover:text-cyan-500 hover:bg-slate-500/10'
+            }`}
+            title={
+              !isSupported
+                ? 'Voice input requires Chrome or Edge'
+                : isListening
+                  ? 'Stop Voice Recording'
+                  : 'Speak Prompt (Voice Input)'
+            }
+          >
+            {isListening ? <MicOff size={16} /> : <Mic size={16} />}
+          </button>
         </div>
 
         {/* Send or Stop Stream Button */}

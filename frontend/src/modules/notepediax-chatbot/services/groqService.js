@@ -27,7 +27,8 @@ export const groqService = {
       onComplete?.(answer, response.data.data.historyId || null);
     } catch (error) {
       if (error.name !== 'AbortError' && error.code !== 'ERR_CANCELED') {
-        onError?.(error);
+        const message = error.response?.data?.message || error.message || 'Could not connect to the AI service.';
+        onError?.(new Error(message));
       }
     }
   },

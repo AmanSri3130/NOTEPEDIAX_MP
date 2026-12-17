@@ -26,6 +26,7 @@ import adaptiveEngineRoutes from './routes/adaptiveEngineRoutes.js';
 import leaderboardRoutes from './routes/leaderboardRoutes.js';
 import emailAgentRoutes from './routes/emailAgentRoutes.js';
 import deepResearchRoutes from './routes/deepResearchRoutes.js';
+import translatorRoutes from './routes/translatorRoutes.js';
 
 
 // Configure DNS fallback for local SRV record resolution without overriding Vercel's internal DNS
@@ -158,6 +159,7 @@ app.use('/api/adaptive-engine', adaptiveEngineRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/email-agent', emailAgentRoutes);
 app.use('/api/deep-research', deepResearchRoutes);
+app.use('/api/translator', translatorRoutes);
 
 
 // 404 Route handler

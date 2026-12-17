@@ -3,18 +3,20 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bot, Send, X, RotateCcw, BookOpen, Brain, Square,
   ChevronDown, Target, Clock, AlertCircle, CheckCircle,
-  Settings, ChevronRight, TrendingUp, Zap, Star
+  Settings, ChevronRight, TrendingUp, Zap, Star, Mic, MicOff
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { streamGroqChat } from '../services/groqService';
 import { useAuth } from '../context/AuthContext';
+import useSpeechRecognition from '../hooks/useSpeechRecognition';
 
 const MODES = ['Explain', 'Solve', 'Quiz me', 'Revise', 'Mains answer', 'Summarize'];
 const CLASSES = ['Class 6','Class 7','Class 8','Class 9','Class 10','Class 11','Class 12','JEE Main','JEE Advanced','NEET','UPSC','CAT'];
 const SUBJECTS = ['Physics','Chemistry','Mathematics','Biology','English','History','Geography','Polity','Economics','Computer Science'];
 const MODELS = [
-  { id: 'llama3-8b-8192', label: 'LLaMA 3 8B', desc: 'Fast, lightweight' },
-  { id: 'llama-3.1-70b-versatile', label: 'LLaMA 3.1 70B', desc: 'More capable, slower' },
-  { id: 'mixtral-8x7b-32768', label: 'Mixtral 8x7B', desc: 'Balanced, 32k context' },
+  { id: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B', desc: 'Fast, default mentor model' },
+  { id: 'llama-3.3-70b-versatile', label: 'LLaMA 3.3 70B', desc: 'High reasoning capability' },
+  { id: 'llama-3.1-8b-instant', label: 'LLaMA 3.1 8B Instant', desc: 'Ultra-low latency' },
 ];
 
 const QUICK_PROMPTS = [
@@ -60,6 +62,16 @@ export default function AITutor() {
   const abortRef = useRef(null);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
+
+  const {
+    isListening: isListeningSpeech,
+    isSupported: isSpeechSupported,
+    toggleListening: toggleSpeechListening,
+    stopListening: stopSpeechListening,
+  } = useSpeechRecognition({
+    onTextChange: (combinedText) => setInput(combinedText),
+    onError: (message) => toast.error(message),
+  });
 
   // Mock learner state (from engine)
   const learnerState = {
@@ -110,6 +122,7 @@ export default function AITutor() {
 
   const handleSend = () => {
     if (!input.trim() || isStreaming) return;
+    stopSpeechListening();
     const q = input.trim();
     setInput('');
     send(q);
@@ -315,6 +328,26 @@ export default function AITutor() {
             <textarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKeyDown}
               placeholder={`Ask anything in ${mode} mode… (Enter to send)`}
               rows={1} className="flex-1 bg-transparent text-sm text-white placeholder-slate-500 outline-none resize-none max-h-32" />
+            <button
+              type="button"
+              onClick={() => toggleSpeechListening(input)}
+              disabled={isStreaming}
+              aria-label={isListeningSpeech ? 'Stop voice dictation' : 'Start voice dictation'}
+              title={
+                !isSpeechSupported
+                  ? 'Voice input requires Chrome or Edge'
+                  : isListeningSpeech
+                    ? 'Stop voice dictation'
+                    : 'Dictate question'
+              }
+              className={`p-2 rounded-xl transition-colors shrink-0 ${
+                isListeningSpeech
+                  ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40 animate-pulse'
+                  : 'bg-slate-700/60 hover:bg-slate-600/60 text-slate-300'
+              }`}
+            >
+              {isListeningSpeech ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
             {isStreaming ? (
               <button onClick={() => abortRef.current?.abort()}
                 className="p-2 bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 rounded-xl transition-colors shrink-0">
