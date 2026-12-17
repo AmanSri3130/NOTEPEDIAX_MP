@@ -123,13 +123,6 @@ export const getAdaptiveOverview = withStudent(async (_req, studentId) => {
   };
 });
 
-export const onboardAdaptiveStudent = withStudent(async (req, studentId) =>
-  requestAdaptiveEngine('/student/onboard', {
-    method: 'POST',
-    body: { ...req.body, app_user_id: studentId },
-  })
-);
-
 export const generateAdaptivePlan = withStudent(async (req, studentId) =>
   requestAdaptiveEngine(studentPath(studentId, '/optimize-plan'), {
     method: 'POST',

@@ -19,7 +19,9 @@ export const requestAdaptiveEngine = async (path, { method = 'GET', body } = {})
   const timeout = setTimeout(() => controller.abort(), 15000);
 
   try {
-    const response = await fetch(`${baseUrl}${path}`, {
+    const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+    const targetUrl = new URL(String(path || '').replace(/^\/+/, ''), normalizedBase);
+    const response = await fetch(targetUrl, {
       method,
       signal: controller.signal,
       headers: {

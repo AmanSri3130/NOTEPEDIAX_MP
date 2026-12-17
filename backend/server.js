@@ -38,19 +38,31 @@ try {
 // Load env variables
 dotenv.config();
 
-// Connect to Database
-connectDB();
+// Connect eagerly in standalone server mode; on Vercel functions, per-request middleware awaits connectDB().
+if (!process.env.VERCEL) {
+  connectDB();
+}
 
 const app = express();
 const server = http.createServer(app);
+
+const normalizeOrigin = (value) => {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+};
 
 // Initialize Socket.io
 const allowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
-  ...(process.env.FRONTEND_URL || '')
-    .split(',')
-    .map((origin) => origin.trim())
+  ...[
+    ...(process.env.FRONTEND_URL || '').split(','),
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]
+    .map(normalizeOrigin)
     .filter(Boolean),
 ];
 
@@ -101,17 +113,27 @@ import correlationMiddleware from './middlewares/correlationMiddleware.js';
 app.use(correlationMiddleware);
 
 // Health & Readiness Probes
-app.get('/healthz', (req, res) => {
+app.get(['/healthz', '/api/healthz'], (req, res) => {
   res.status(200).json({ status: 'OK', timestamp: new Date().toISOString(), correlationId: req.correlationId });
 });
 
-app.get('/readyz', (req, res) => {
+app.get(['/readyz', '/api/readyz'], (req, res) => {
   res.status(200).json({ ready: true, service: 'notepediax-api', environment: process.env.NODE_ENV || 'development' });
 });
 
 // Root Route
 app.get('/', (req, res) => {
   res.json({ message: 'Welcome to Notepediax Production API Gateway', correlationId: req.correlationId });
+});
+
+// Ensure MongoDB connection is ready on serverless cold starts before API handlers run
+app.use('/api', async (_req, _res, next) => {
+  try {
+    await connectDB();
+    return next();
+  } catch (error) {
+    return next(error);
+  }
 });
 
 // Register Routes
@@ -151,6 +173,10 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
-server.listen(PORT, () => {
-  console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
-});
+if (!process.env.VERCEL) {
+  server.listen(PORT, () => {
+    console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+  });
+}
+
+export default app;
