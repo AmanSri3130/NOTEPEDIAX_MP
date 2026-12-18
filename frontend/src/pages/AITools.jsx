@@ -406,15 +406,20 @@ export default function AITools() {
 
       </div>
 
-      {/* Grid of 10 Tools */}
+      {/* Grid of 10 Tools — Luminous 3D Glassmorphism */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredTools.map((tool) => (
           <GlassCard 
             key={tool.id} 
             onClick={() => handleOpenTool(tool)}
-            className={`group bg-brand-card hover:border-brand-primary/40 transition-all duration-300 shadow-sm hover:shadow-md cursor-pointer flex flex-col justify-between relative overflow-hidden`}
+            className="group bg-brand-card/90 backdrop-blur-xl border border-brand-border hover:border-brand-primary/60 transition-all duration-300 shadow-sm hover:shadow-[0_12px_36px_-10px_rgba(79,70,229,0.35)] hover:-translate-y-1 cursor-pointer flex flex-col justify-between relative overflow-hidden"
           >
-            <div className="space-y-4">
+            {/* Lightning-inspired luminous top border & ambient glow */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-brand-primary to-brand-orange opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+            <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-brand-primary/15 blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+            <div className="pointer-events-none absolute -left-12 -bottom-12 h-28 w-28 rounded-full bg-brand-orange/15 blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+
+            <div className="space-y-4 relative z-10">
               <div className="flex items-center justify-between">
                 <span className="text-[9px] font-mono font-bold bg-brand-base border border-brand-border px-2.5 py-1 rounded text-brand-muted">
                   {tool.badge}

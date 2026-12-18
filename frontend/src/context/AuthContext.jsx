@@ -79,8 +79,23 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateAvatar = async (avatarUrl) => {
+    try {
+      const { data } = await api.put('/auth/profile/avatar', { avatarUrl });
+      if (data.success) {
+        setUser((prev) => (prev ? { ...prev, avatarUrl: data.data.avatarUrl } : prev));
+        return { success: true, data: data.data };
+      }
+      return { success: false, message: data.message };
+    } catch (error) {
+      const msg = error.response?.data?.message || 'Failed to update profile image';
+      toast.error(msg);
+      return { success: false, message: msg };
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateAvatar }}>
       {children}
     </AuthContext.Provider>
   );

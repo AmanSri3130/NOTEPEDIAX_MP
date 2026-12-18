@@ -13,6 +13,7 @@ import ThemeToggle from '../components/ui/ThemeToggle';
 import AdaptiveStudyPanel from '../components/dashboard/AdaptiveStudyPanel';
 import EliteEmailAgentPanel from '../components/dashboard/EliteEmailAgentPanel';
 import DeepResearchAgentPanel from '../components/dashboard/DeepResearchAgentPanel';
+import ProfileCard3D from '../components/ui/ProfileCard3D';
 import api from '../utils/api';
 
 export default function Dashboard() {
@@ -263,6 +264,11 @@ export default function Dashboard() {
             </GlassCard>
           );
         })}
+      </div>
+
+      {/* Interactive 3D Profile Card with Avatar Upload */}
+      <div className="mb-8">
+        <ProfileCard3D xp={user?.xp || 0} level={user?.level || 1} />
       </div>
 
       {/* ── New-User Onboarding Banner ─────────────────────────── */}

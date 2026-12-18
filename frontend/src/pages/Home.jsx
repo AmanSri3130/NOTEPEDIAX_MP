@@ -51,6 +51,7 @@ const CAROUSEL_SLIDES = [
     tag: 'Live Classes',
     title: 'Real-time Interactive Video Lectures',
     desc: 'Join live sessions with India\'s top educators. Raise hand, ask doubts, and react with emojis in real-time.',
+    image: '/images/carousel/slide-2.jpg',
     icon: Video,
     gradient: 'from-indigo-500/20 via-brand-primary/10 to-violet-500/5',
     iconBg: 'bg-indigo-500/15 text-indigo-400',
@@ -65,6 +66,7 @@ const CAROUSEL_SLIDES = [
     tag: 'AI Doubt Solver',
     title: 'Instant Step-by-Step AI Resolutions',
     desc: 'Type your physics, chemistry, or math doubt and receive a detailed breakdown with formula explanations in seconds.',
+    image: '/images/carousel/slide-4.jpg',
     icon: Cpu,
     gradient: 'from-rose-500/20 via-pink-500/10 to-fuchsia-500/5',
     iconBg: 'bg-rose-500/15 text-rose-400',
@@ -79,6 +81,7 @@ const CAROUSEL_SLIDES = [
     tag: 'Study Notes',
     title: 'Curated Handwritten PDF Library',
     desc: 'Access 10,000+ expert-curated handwritten notes, formula sheets, and revision booklets aligned to JEE, NEET & CBSE.',
+    image: '/images/carousel/slide-1.jpg',
     icon: FileText,
     gradient: 'from-emerald-500/20 via-teal-500/10 to-cyan-500/5',
     iconBg: 'bg-emerald-500/15 text-emerald-400',
@@ -93,6 +96,7 @@ const CAROUSEL_SLIDES = [
     tag: 'Mock Tests',
     title: 'Adaptive Mock Tests & Rank Predictor',
     desc: 'Take AI-proctored full-length mock papers and get a predicted national rank using our ML model trained on historical data.',
+    image: '/images/carousel/slide-3.jpg',
     icon: BarChart3,
     gradient: 'from-amber-500/20 via-orange-500/10 to-yellow-500/5',
     iconBg: 'bg-amber-500/15 text-amber-400',
@@ -160,6 +164,17 @@ function HeroCarousel() {
               transition={{ duration: 0.35, ease: 'easeInOut' }}
               className="p-6 flex flex-col h-full"
             >
+              {slide.image && (
+                <div className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl mb-4 border border-brand-border/60">
+                  <img
+                    src={slide.image}
+                    alt={slide.title}
+                    className="h-full w-full object-cover"
+                    loading="eager"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
+                </div>
+              )}
               {/* Tag badge */}
               <div className="flex items-center justify-between mb-4">
                 <span className={`text-[10px] font-mono font-bold uppercase tracking-widest px-2.5 py-1 rounded-full ${slide.iconBg}`}>

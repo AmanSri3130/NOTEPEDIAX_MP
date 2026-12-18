@@ -17,10 +17,12 @@ export const ChatHeader = ({
       {/* Brand Title & Online Badge */}
       <div className="flex items-center gap-2.5 min-w-0 pr-2">
         <div className="relative shrink-0">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-purple-600 via-cyan-500 to-indigo-600 p-[1.5px] shadow-md">
-            <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center text-cyan-300">
-              <Bot size={19} />
-            </div>
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-purple-600 via-cyan-500 to-indigo-600 p-[1.5px] shadow-md overflow-hidden">
+            <img
+              src="/images/tutor-avatar.svg"
+              alt="NotepediaX AI Tutor"
+              className="w-full h-full rounded-[10px] object-cover"
+            />
           </div>
           <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-400 border-2 border-slate-950 rounded-full animate-pulse" />
         </div>

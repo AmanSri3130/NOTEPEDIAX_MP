@@ -120,3 +120,44 @@ export const getUserProfile = async (req, res) => {
     res.status(404).json({ success: false, message: 'User not found' });
   }
 };
+
+// @desc    Update user profile avatar
+// @route   PUT /api/auth/profile/avatar
+// @access  Private
+export const updateUserAvatar = async (req, res) => {
+  try {
+    const { avatarUrl = '' } = req.body || {};
+    if (avatarUrl) {
+      const isValidDataUrl = /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(avatarUrl);
+      if (!isValidDataUrl) {
+        return res.status(400).json({
+          success: false,
+          message: 'Unsupported image format. Please upload PNG, JPG, or WebP.',
+        });
+      }
+      if (avatarUrl.length > 2_800_000) {
+        return res.status(400).json({
+          success: false,
+          message: 'Image is too large. Maximum size is 2 MB.',
+        });
+      }
+    }
+
+    req.user.avatarUrl = avatarUrl;
+    await req.user.save();
+
+    return res.json({
+      success: true,
+      data: {
+        _id: req.user._id,
+        id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        role: req.user.role,
+        avatarUrl: req.user.avatarUrl || '',
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};

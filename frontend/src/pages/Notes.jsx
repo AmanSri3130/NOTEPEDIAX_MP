@@ -1,22 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  BookMarked, Search, Download, Check, RefreshCw, Eye, X, ChevronLeft, 
-  ChevronRight, ZoomIn, ZoomOut, Lock, Sparkles, FileText, AlertCircle, ShoppingBag, Wallet, ShoppingCart
+import {
+  BookMarked, Search, Download, Check, RefreshCw, Eye, X, ChevronLeft,
+  ChevronRight, ZoomIn, ZoomOut, Lock, FileText, AlertCircle, ShoppingBag, Wallet, ShoppingCart,
+  GraduationCap, Brain, Sparkles, FolderLock
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import GlassCard from '../components/ui/GlassCard';
-import GlowButton from '../components/ui/GlowButton';
 import api, { API_BASE_URL } from '../utils/api';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import useCart from '../hooks/useCart';
 import BookCarousel3D from '../components/notes/BookCarousel3D';
+import { COMPX_PYQ_DATA, COMPX_QUICK_QUIZ } from '../data/compxPyqData';
+import useTrackLearningEvent from '../hooks/useTrackLearningEvent';
 
 export default function Notes() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { trackNoteRead, trackQuestionAttempt } = useTrackLearningEvent();
+
+  // Compx Integrated Library Tabs: 'notes' | 'pyqs' | 'library'
+  const [activeTab, setActiveTab] = useState('notes');
+  const [pyqCategory, setPyqCategory] = useState('all');
+  const [quizTopicId, setQuizTopicId] = useState(null);
+  const [quizSelected, setQuizSelected] = useState(null);
+  const [quizResult, setQuizResult] = useState(null);
   
   const [search, setSearch] = useState('');
   const [boardFilter, setBoardFilter] = useState('All');
@@ -164,6 +174,61 @@ export default function Notes() {
   const subjects = ['All', 'Physics', 'Chemistry', 'Biology', 'Mathematics'];
   const boards = ['All', 'CBSE', 'ICSE', 'JEE', 'NEET'];
 
+  const resolveTopicId = (item) => {
+    if (item?.topicId) return item.topicId;
+    const sub = (item?.subject || '').toLowerCase();
+    if (sub.includes('chem')) return 'chemistry_mole_concept';
+    if (sub.includes('math')) return 'maths_calculus_limits';
+    return 'physics_electrostatics_ef';
+  };
+
+  const handleOpenPreview = (item) => {
+    setPreviewNote(item);
+    setPreviewPage(1);
+    const topicId = resolveTopicId(item);
+    if (user) {
+      trackNoteRead({
+        note_id: item._id || item.id,
+        topic_id: topicId,
+        dwell_time_seconds: 120,
+        completion_percentage: 50,
+        showToast: false,
+      });
+    }
+  };
+
+  const handleQuizSubmit = async (topicId) => {
+    const q = COMPX_QUICK_QUIZ[topicId] || COMPX_QUICK_QUIZ.physics_electrostatics_ef;
+    const isCorrect = quizSelected === q.correct;
+    setQuizResult({ isCorrect, correctIdx: q.correct });
+    if (user) {
+      await trackQuestionAttempt({
+        question_id: `compx_quiz_${topicId}_${Date.now()}`,
+        topic_id: topicId,
+        difficulty: 0.6,
+        correct: isCorrect,
+        response_time_seconds: 25,
+        showToast: true,
+      });
+    }
+  };
+
+  const filteredPyqs = COMPX_PYQ_DATA.filter((p) => {
+    if (pyqCategory !== 'all' && p.examCategory !== pyqCategory) return false;
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      return (
+        p.title.toLowerCase().includes(q) ||
+        p.subject.toLowerCase().includes(q) ||
+        (p.college && p.college.toLowerCase().includes(q)) ||
+        p.examName.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const libraryItems = [...myNotes.purchased, ...myNotes.free];
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-12 sm:px-6 lg:px-8 bg-brand-base min-h-screen text-brand-text transition-colors duration-300">
       
@@ -184,8 +249,45 @@ export default function Notes() {
       </div>
 
       {/* 3D Bookshelf Carousel Showcase */}
-      <div className="mb-12 rounded-3xl border border-brand-border bg-brand-card shadow-sm overflow-hidden relative h-[560px] sm:h-[600px]">
+      <div className="mb-10 rounded-3xl border border-brand-border bg-brand-card shadow-sm overflow-hidden relative h-[560px] sm:h-[600px]">
         <BookCarousel3D initialIndex={7} />
+      </div>
+
+      {/* Compx Integrated Navigation Tabs + Adaptive Hub Link */}
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-brand-border pb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: 'notes', label: 'Compx Notes Catalog', icon: BookMarked },
+            { id: 'pyqs', label: 'PYQ Archive (NIMS, JEE, NEET, CBSE)', icon: GraduationCap },
+            { id: 'library', label: `My Library (${libraryItems.length})`, icon: FolderLock },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'bg-brand-primary text-white shadow-sm'
+                    : 'bg-brand-card border border-brand-border text-brand-muted hover:text-brand-text'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigate('/personalized-learning')}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-primary to-brand-orange px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95 transition-opacity cursor-pointer"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Open Adaptive Learning Hub
+        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -277,8 +379,134 @@ export default function Notes() {
             />
           </div>
 
-          {/* Loading Indicator */}
-          {loading ? (
+          {/* Tab 2: Compx PYQ Archive */}
+          {activeTab === 'pyqs' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { id: 'all', label: 'All Papers' },
+                  { id: 'btech', label: 'B.Tech (NIMS)' },
+                  { id: 'entrance', label: 'JEE & NEET' },
+                  { id: 'cbse', label: 'CBSE Boards' },
+                  { id: 'defence', label: 'UPSC NDA' },
+                ].map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setPyqCategory(cat.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      pyqCategory === cat.id
+                        ? 'border-brand-primary bg-brand-primary/10 text-brand-primary'
+                        : 'border-brand-border bg-brand-card text-brand-muted hover:text-brand-text'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {filteredPyqs.map((paper) => (
+                  <div
+                    key={paper.id}
+                    className="rounded-2xl border border-brand-border bg-brand-card p-5 shadow-sm flex flex-col justify-between gap-4 hover:border-brand-primary/40 transition-all"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-[10px] font-mono font-bold text-brand-primary">
+                        <span>{paper.examName}</span>
+                        <span>{paper.year} • {paper.paperCode}</span>
+                      </div>
+                      <h3 className="font-display text-sm font-bold text-brand-text leading-snug">
+                        {paper.title}
+                      </h3>
+                      <p className="text-xs text-brand-muted">
+                        {paper.college ? `${paper.college} • ` : ''}{paper.subject} • {paper.pagesCount} pages ({paper.fileSize})
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-brand-border">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPreview({ ...paper, description: `${paper.examName} (${paper.year}) — ${paper.subject}`, board: paper.examName, class: paper.yearOrClass, price: 0 })}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-brand-border px-3 py-2 text-xs font-bold text-brand-text hover:bg-brand-base cursor-pointer"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Study Paper
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuizTopicId(paper.topicId);
+                          setQuizSelected(null);
+                          setQuizResult(null);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary text-white px-3.5 py-2 text-xs font-bold hover:bg-brand-primary-dark cursor-pointer"
+                      >
+                        <Brain className="h-3.5 w-3.5" />
+                        Adaptive Quiz
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Tab 3: Compx My Library */}
+          {activeTab === 'library' && (
+            <div className="space-y-4">
+              {!user ? (
+                <div className="text-center py-16 border border-brand-border bg-brand-card rounded-2xl">
+                  <FolderLock className="h-10 w-10 text-brand-primary mx-auto" />
+                  <h3 className="font-display text-sm font-bold text-brand-text mt-3">Sign in to view your Library</h3>
+                  <p className="text-xs text-brand-muted mt-1">Your unlocked Compx notes and study progress sync with your account.</p>
+                </div>
+              ) : libraryItems.length === 0 ? (
+                <div className="text-center py-16 border border-brand-border bg-brand-card rounded-2xl">
+                  <BookMarked className="h-10 w-10 text-brand-dim mx-auto" />
+                  <h3 className="font-display text-sm font-bold text-brand-text mt-3">Your Library is empty</h3>
+                  <p className="text-xs text-brand-muted mt-1">Preview or download notes from the Compx Notes Catalog to build your library.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  {libraryItems.map((item) => (
+                    <div key={item._id} className="rounded-2xl border border-brand-border bg-brand-card p-5 shadow-sm flex flex-col justify-between gap-4">
+                      <div>
+                        <span className="text-[10px] font-mono font-bold text-brand-primary uppercase">{item.subject}</span>
+                        <h3 className="font-display text-sm font-bold text-brand-text mt-1">{item.title}</h3>
+                        <p className="text-xs text-brand-muted mt-1 line-clamp-2">{item.description}</p>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-brand-border">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPreview(item)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-brand-border px-3 py-2 text-xs font-bold text-brand-text hover:bg-brand-base cursor-pointer"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Read
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuizTopicId(resolveTopicId(item));
+                            setQuizSelected(null);
+                            setQuizResult(null);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary text-white px-3.5 py-2 text-xs font-bold hover:bg-brand-primary-dark cursor-pointer"
+                        >
+                          <Brain className="h-3.5 w-3.5" />
+                          Practice Quiz
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 1: Compx Notes Catalog */}
+          {activeTab === 'notes' && (loading ? (
             <div className="text-center py-20">
               <div className="h-8 w-8 border-4 border-brand-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
               <p className="mt-4 font-mono text-xs text-brand-muted">Fetching books archive...</p>
@@ -357,7 +585,7 @@ export default function Notes() {
 
                           <div className="flex justify-center gap-2 pt-2 border-t border-brand-border">
                             <button
-                              onClick={() => { setPreviewNote(note); setPreviewPage(1); }}
+                              onClick={() => handleOpenPreview(note)}
                               className="flex items-center justify-center gap-1 rounded-xl border border-brand-border text-brand-text hover:bg-brand-base px-3 py-2 text-xs font-bold transition-all shadow-sm"
                             >
                               <Eye className="h-4 w-4" />
@@ -406,11 +634,92 @@ export default function Notes() {
                 );
               })}
             </div>
-          )}
+          ))}
 
         </div>
 
       </div>
+
+      {/* Quick Adaptive Practice Quiz Modal (Compx -> Adaptive Engine) */}
+      <AnimatePresence>
+        {quizTopicId && (
+          <div className="fixed inset-0 bg-black/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-lg rounded-3xl border border-brand-border bg-brand-card p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-brand-border pb-3">
+                <div className="flex items-center gap-2">
+                  <Brain className="h-5 w-5 text-brand-primary" />
+                  <h3 className="font-display text-sm font-bold text-brand-text">
+                    Adaptive Practice Check ({quizTopicId})
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuizTopicId(null)}
+                  className="p-1.5 rounded-lg border border-brand-border text-brand-muted hover:text-brand-text cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {(() => {
+                const q = COMPX_QUICK_QUIZ[quizTopicId] || COMPX_QUICK_QUIZ.physics_electrostatics_ef;
+                return (
+                  <div className="space-y-3">
+                    <p className="text-xs font-semibold text-brand-text leading-relaxed">{q.question}</p>
+                    <div className="space-y-2">
+                      {q.options.map((opt, idx) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setQuizSelected(idx)}
+                          className={`w-full text-left px-4 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                            quizSelected === idx
+                              ? 'border-brand-primary bg-brand-primary/10 text-brand-primary'
+                              : 'border-brand-border bg-brand-base/50 text-brand-text hover:border-brand-primary/40'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+
+                    {quizResult && (
+                      <div className={`p-3 rounded-xl text-xs font-semibold ${quizResult.isCorrect ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}`}>
+                        {quizResult.isCorrect
+                          ? 'Correct! Mastery & retention updated in the Adaptive Learning Engine.'
+                          : `Incorrect. Correct answer: "${q.options[quizResult.correctIdx]}". Adaptive Engine queued revision.`}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => navigate('/personalized-learning')}
+                        className="px-3.5 py-2 rounded-xl border border-brand-border text-xs font-bold text-brand-text hover:bg-brand-base cursor-pointer"
+                      >
+                        View Adaptive Hub
+                      </button>
+                      <button
+                        type="button"
+                        disabled={quizSelected === null}
+                        onClick={() => handleQuizSubmit(quizTopicId)}
+                        className="px-4 py-2 rounded-xl bg-brand-primary text-white text-xs font-bold hover:bg-brand-primary-dark disabled:opacity-50 cursor-pointer"
+                      >
+                        Submit & Sync Engine
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* PDF Inline Preview Modal Drawer */}
       <AnimatePresence>
