@@ -51,6 +51,7 @@ from app.schemas import (
     TranslateRequest,
     UniversalLearningEvent,
 )
+from app.services.ai_coach import enrich_recommendations_with_ai
 from app.services.candidate_generator import generate_candidates
 from app.services.feature_pipeline import extract_feature_vector
 from app.services.learner_state import (
@@ -465,14 +466,21 @@ async def get_recommendations(
         use_ml_model=use_ml_reranker,
     )
 
-    top_recommendations = ranked[:limit]
+    top_recommendations = [rec.model_dump(mode="json") for rec in ranked[:limit]]
+    enriched_recommendations, ai_summary = await enrich_recommendations_with_ai(
+        profile=profile,
+        learner_state=state,
+        recommendations=top_recommendations,
+    )
 
     return APIResponse(
         success=True,
-        message=f"Generated {len(top_recommendations)} ranked recommendation(s).",
+        message=f"Generated {len(enriched_recommendations)} ranked recommendation(s).",
         data={
             "student_id": student_id,
-            "recommendations": [rec.model_dump(mode="json") for rec in top_recommendations],
+            "ai_driven": bool(ai_summary),
+            "ai_summary": ai_summary,
+            "recommendations": enriched_recommendations,
         },
     )
 
