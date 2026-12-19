@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { 
   Menu, X, ChevronDown, LogOut,
   LayoutDashboard, Sparkles, Search,
-  Compass, FileText, Bot, ArrowRight, ShieldCheck, Brain
+  Compass, FileText, Bot, ArrowRight, ShieldCheck, Brain, BookOpenCheck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ThemeToggle from './ui/ThemeToggle';
@@ -110,12 +110,16 @@ export default function Navbar() {
                 className="relative py-5 cursor-pointer"
                 onMouseEnter={() => setActiveMegaMenu('notes')}
               >
-                <span className={`flex items-center gap-1 text-sm font-semibold transition-colors ${
-                  activeMegaMenu === 'notes' ? 'text-brand-primary' : 'text-brand-muted hover:text-brand-text'
-                }`}>
+                <Link
+                  to="/notes"
+                  className={`flex items-center gap-1.5 text-sm font-semibold transition-colors ${
+                    activeMegaMenu === 'notes' ? 'text-brand-primary' : 'text-brand-muted hover:text-brand-text'
+                  }`}
+                >
+                  <BookOpenCheck className="h-4 w-4 text-brand-primary" />
                   Notes Library
                   <ChevronDown className={`h-4 w-4 transition-transform duration-250 ${activeMegaMenu === 'notes' ? 'rotate-180 text-brand-primary' : ''}`} />
-                </span>
+                </Link>
               </div>
 
               {/* AI Tools Toggle */}
